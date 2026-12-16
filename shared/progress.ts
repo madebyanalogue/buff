@@ -1,6 +1,7 @@
 import { isDateInWeek } from './dates'
 import type {
   ActivityLog,
+  ProgressTrack,
   SetLog,
   Slot,
   SlotCategory,
@@ -8,6 +9,8 @@ import type {
   WeekPlan,
   WeekProgress,
 } from './types'
+import { DEFAULT_PROGRAMME_ID } from './programmes'
+import { BOOSTED_WEEK, logTrack } from './types'
 
 export function cappedPercent(completed: number, target: number): number {
   if (target <= 0) return 0
@@ -22,11 +25,13 @@ export function mean(values: number[]): number {
 export function workingSetsInWeek(
   logs: SetLog[],
   weekStartLocal: string,
+  track: ProgressTrack = 'standard',
 ): SetLog[] {
   return logs.filter(
     (l) =>
       !l.deleted &&
       !l.warmup &&
+      logTrack(l) === track &&
       isDateInWeek(l.localDate, weekStartLocal),
   )
 }
@@ -55,25 +60,48 @@ export function computeSlotProgress(
 
 const STRENGTH_CATEGORIES: SlotCategory[] = ['strength', 'core', 'carry']
 
+export function planForTrack(plan: WeekPlan, track: ProgressTrack): Pick<
+  WeekPlan,
+  'slotTargets' | 'cardioMinutes' | 'mobilityDays' | 'strengthDays'
+> {
+  if (track === 'boosted') {
+    return {
+      slotTargets: plan.boostedSlotTargets,
+      cardioMinutes: plan.boostedCardioMinutes,
+      mobilityDays: plan.boostedMobilityDays,
+      strengthDays: plan.boostedStrengthDays,
+    }
+  }
+  return {
+    slotTargets: plan.slotTargets,
+    cardioMinutes: plan.cardioMinutes,
+    mobilityDays: plan.mobilityDays,
+    strengthDays: plan.strengthDays,
+  }
+}
+
 export function computeWeekProgress(input: {
   weekStartLocal: string
   slots: Slot[]
   plan: WeekPlan
   setLogs: SetLog[]
   activityLogs: ActivityLog[]
+  track?: ProgressTrack
 }): WeekProgress {
+  const track = input.track ?? 'standard'
   const { weekStartLocal, slots, plan, setLogs, activityLogs } = input
-  const weekLogs = workingSetsInWeek(setLogs, weekStartLocal)
+  const targets = planForTrack(plan, track)
+  const weekLogs = workingSetsInWeek(setLogs, weekStartLocal, track)
 
   const slotProgress = slots.map((slot) => {
-    const target = plan.slotTargets[slot.id] ?? slot.targetSets
+    const target = targets.slotTargets[slot.id] ?? (track === 'boosted' ? slot.targetSets : 0)
     return computeSlotProgress(slot, target, weekLogs)
   })
 
   const byCategory = new Map<string, number[]>()
   for (const slot of slots) {
     const progress = slotProgress.find((p) => p.slotId === slot.id)!
-    const target = plan.slotTargets[slot.id] ?? slot.targetSets
+    const target = targets.slotTargets[slot.id] ?? (track === 'boosted' ? slot.targetSets : 0)
     if (target <= 0) continue
     const list = byCategory.get(slot.category) ?? []
     list.push(progress.percent)
@@ -90,8 +118,8 @@ export function computeWeekProgress(input: {
     .filter((v): v is number => typeof v === 'number')
   const strengthCoverage = mean(strengthScores)
 
-  const weekActivities = activityLogs.filter((a) =>
-    isDateInWeek(a.localDate, weekStartLocal),
+  const weekActivities = activityLogs.filter(
+    (a) => logTrack(a) === track && isDateInWeek(a.localDate, weekStartLocal),
   )
   const cardioMinutes = weekActivities
     .filter((a) => a.type === 'cardio')
@@ -109,11 +137,11 @@ export function computeWeekProgress(input: {
     categoryScores,
     strengthCoverage,
     cardioMinutes,
-    cardioTarget: plan.cardioMinutes,
+    cardioTarget: targets.cardioMinutes,
     mobilityDays,
-    mobilityTarget: plan.mobilityDays,
+    mobilityTarget: targets.mobilityDays,
     strengthDays,
-    strengthDaysTarget: plan.strengthDays,
+    strengthDaysTarget: targets.strengthDays,
   }
 }
 
@@ -134,4 +162,24 @@ export function scaleTargets(
     scaled[id] = n <= 0 ? 0 : Math.ceil(n / 2)
   }
   return scaled
+}
+
+export function defaultBoostedSlotTargets(slots: Slot[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const slot of slots) out[slot.id] = slot.targetSets
+  return out
+}
+
+/** Fill missing boosted fields + programme on older week plans. */
+export function withBoostedPlanDefaults(plan: WeekPlan, slots: Slot[]): WeekPlan {
+  const programmeId = plan.programmeId ?? plan.systemId ?? DEFAULT_PROGRAMME_ID
+  return {
+    ...plan,
+    boostedSlotTargets: plan.boostedSlotTargets ?? defaultBoostedSlotTargets(slots),
+    boostedCardioMinutes: plan.boostedCardioMinutes ?? BOOSTED_WEEK.cardioMinutes,
+    boostedMobilityDays: plan.boostedMobilityDays ?? BOOSTED_WEEK.mobilityDays,
+    boostedStrengthDays: plan.boostedStrengthDays ?? BOOSTED_WEEK.strengthDays,
+    programmeId,
+    systemId: programmeId,
+  }
 }

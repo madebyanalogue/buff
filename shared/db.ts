@@ -11,6 +11,9 @@ import type {
 } from './types'
 import { buildSeed } from './seed'
 import { weekStartMonday } from './dates'
+import { withBoostedPlanDefaults } from './progress'
+import { DEFAULT_PROGRAMME_ID } from './programmes'
+import { BOOSTED_WEEK } from './types'
 
 export class BuffDB extends Dexie {
   exercises!: Table<Exercise, string>
@@ -70,15 +73,28 @@ export async function ensureCurrentWeekPlan(): Promise<WeekPlan> {
   const db = getDb()
   const weekStart = weekStartMonday()
   const existing = await db.weekPlans.get(weekStart)
-  if (existing) return existing
+  const slots = await db.slots.toArray()
+  if (existing) {
+    const normalized = withBoostedPlanDefaults(existing, slots)
+    if (
+      !existing.boostedSlotTargets
+      || existing.boostedCardioMinutes == null
+      || existing.boostedMobilityDays == null
+      || existing.boostedStrengthDays == null
+    ) {
+      await db.weekPlans.put(normalized)
+    }
+    return normalized
+  }
 
   const settings = await db.settings.get('settings')
-  const slots = await db.slots.toArray()
   const previous = await db.weekPlans.orderBy('weekStartLocal').reverse().first()
 
   const slotTargets: Record<string, number> = {}
+  const boostedSlotTargets: Record<string, number> = {}
   for (const slot of slots) {
     slotTargets[slot.id] = previous?.slotTargets[slot.id] ?? slot.targetSets
+    boostedSlotTargets[slot.id] = previous?.boostedSlotTargets?.[slot.id] ?? slot.targetSets
   }
 
   const plan: WeekPlan = {
@@ -87,6 +103,12 @@ export async function ensureCurrentWeekPlan(): Promise<WeekPlan> {
     cardioMinutes: previous?.cardioMinutes ?? 60,
     mobilityDays: previous?.mobilityDays ?? 5,
     strengthDays: previous?.strengthDays ?? 2,
+    boostedSlotTargets,
+    boostedCardioMinutes: previous?.boostedCardioMinutes ?? BOOSTED_WEEK.cardioMinutes,
+    boostedMobilityDays: previous?.boostedMobilityDays ?? BOOSTED_WEEK.mobilityDays,
+    boostedStrengthDays: previous?.boostedStrengthDays ?? BOOSTED_WEEK.strengthDays,
+    programmeId: previous?.programmeId ?? previous?.systemId ?? DEFAULT_PROGRAMME_ID,
+    systemId: previous?.programmeId ?? previous?.systemId ?? DEFAULT_PROGRAMME_ID,
   }
 
   // Snapshot uses current targets; historical plans remain untouched

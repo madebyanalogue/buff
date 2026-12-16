@@ -79,7 +79,7 @@ const repLabel = computed(() => {
 const weightLabel = computed(() => {
   const ex = props.exercise
   if (!ex) return '—'
-  if (ex.weightMode === 'bodyweight') return 'BW'
+  if (ex.weightMode === 'bodyweight') return 'Bodyweight'
   if (ex.currentWeightKg == null) return 'Unset'
   return `${ex.currentWeightKg} kg`
 })
@@ -118,15 +118,17 @@ async function saveEdit() {
 
 <template>
   <Teleport to="body">
-    <div v-if="exercise && guide" class="sheet-backdrop" @click="emit('close')" />
-    <aside
-      v-if="exercise && guide"
-      class="sheet cat-rail"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="exercise.name"
-      :style="{ '--cat': catColor }"
-    >
+    <Transition name="sheet-fade">
+      <div v-if="exercise && guide" class="sheet-backdrop" @click="emit('close')" />
+    </Transition>
+    <Transition name="sheet-up">
+      <aside
+        v-if="exercise && guide"
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="exercise.name"
+      >
       <div class="row between">
         <div>
           <div class="label" :style="{ color: catColor }">
@@ -261,13 +263,43 @@ async function saveEdit() {
         </label>
         <button type="button" class="accent" @click="saveEdit">Save</button>
       </div>
-    </aside>
+      </aside>
+    </Transition>
   </Teleport>
 </template>
 
 <style scoped>
-.sheet.cat-rail {
-  border-left: 1px solid var(--cat, var(--rule));
+.sheet-fade-enter-active,
+.sheet-fade-leave-active {
+  transition: opacity 280ms ease;
+}
+.sheet-fade-enter-from,
+.sheet-fade-leave-to {
+  opacity: 0;
+}
+
+.sheet-up-enter-active {
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sheet-up-leave-active {
+  transition: transform 280ms cubic-bezier(0.4, 0, 1, 1);
+}
+.sheet-up-enter-from,
+.sheet-up-leave-to {
+  transform: translateX(-50%) translateY(105%);
+}
+.sheet-up-enter-to,
+.sheet-up-leave-from {
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-fade-enter-active,
+  .sheet-fade-leave-active,
+  .sheet-up-enter-active,
+  .sheet-up-leave-active {
+    transition-duration: 0.01ms;
+  }
 }
 .tabs {
   display: grid;

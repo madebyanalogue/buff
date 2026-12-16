@@ -62,6 +62,7 @@ async function addCardio() {
     intensity: 'moderate',
     exerciseId: 'ex-walk',
     notes: '',
+    track: 'standard',
   })
 }
 
@@ -75,6 +76,7 @@ async function addMobility() {
     intensity: null,
     exerciseId: null,
     notes: '',
+    track: 'standard',
   })
 }
 </script>
@@ -160,7 +162,7 @@ async function addMobility() {
             <span>{{ buff.exerciseMap[log.exerciseId]?.name }}</span>
             <span class="display">
               <template v-if="log.durationSeconds">{{ log.durationSeconds }}s</template>
-              <template v-else>{{ log.reps }} × {{ log.weightKg ?? 'BW' }}</template>
+              <template v-else>{{ log.reps }} × {{ log.weightKg ?? 'Bodyweight' }}</template>
             </span>
           </button>
         </div>

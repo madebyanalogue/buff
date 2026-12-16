@@ -98,10 +98,12 @@ const recentLogs = computed(() => {
     </div>
     <p class="muted">{{ session?.status ?? 'none' }} · state survives reload</p>
 
-    <div v-if="restLeft > 0" class="panel row between" style="margin-bottom:10px">
+    <div v-if="restLeft > 0" class="panel row between rest-banner" style="margin-bottom:10px">
       <div>
         <div class="label">Rest</div>
-        <div class="display accent-text">{{ restLeft }}s</div>
+        <div class="rest-clock">
+          <DotMatrixClock :value="`${Math.floor(restLeft / 60)}:${restLeft % 60}`" />
+        </div>
       </div>
       <button type="button" @click="skipRest">Skip</button>
     </div>
@@ -154,7 +156,7 @@ const recentLogs = computed(() => {
         </span>
         <span class="display">
           <template v-if="log.durationSeconds">{{ log.durationSeconds }}s</template>
-          <template v-else>{{ log.reps }} × {{ log.weightKg ?? 'BW' }}</template>
+          <template v-else>{{ log.reps }} × {{ log.weightKg ?? 'Bodyweight' }}</template>
         </span>
       </div>
     </div>
@@ -196,5 +198,12 @@ const recentLogs = computed(() => {
 <style scoped>
 .selected {
   border-color: var(--accent);
+}
+.rest-clock {
+  color: var(--rest, var(--accent));
+  margin-top: 4px;
+}
+.rest-banner {
+  align-items: center;
 }
 </style>

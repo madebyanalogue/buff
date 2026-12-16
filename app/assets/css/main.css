@@ -33,9 +33,33 @@
 @font-face {
   font-family: 'Bitcount Prop Single';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 100;
   font-display: swap;
-  src: url('/fonts/bitcount-prop-single-latin.woff2') format('woff2');
+  src: url('/fonts/bitcount-prop-single-100.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Bitcount Prop Single';
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url('/fonts/bitcount-prop-single-200.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Bitcount Prop Single';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/fonts/bitcount-prop-single-300.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Bitcount Prop Single';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/bitcount-prop-single-400.woff2') format('woff2');
 }
 
 @font-face {
@@ -46,15 +70,22 @@
   src: url('/fonts/jacquard-12-latin.woff2') format('woff2');
 }
 
-:root {
+:root,
+html[data-theme='dark'],
+[data-theme='dark'] {
   --bg: #101110;
   --panel: #191b19;
   --panel-2: #222522;
   --text: #e7e8e2;
   --muted: #93978f;
   --accent: #c8f45a;
+  --accent-ink: #101110;
+  --rest: #3b9eff;
   --danger: #e86a5c;
   --rule: #2a2e2a;
+  --backdrop: rgba(0, 0, 0, 0.55);
+  --toggle-on: #333;
+  --toggle-knob: #fff;
   --cat-strength: #ff2d55;
   --cat-core: #00f5ff;
   --cat-carry: #ff9f0a;
@@ -67,6 +98,31 @@
   --font-ui: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-display: 'Bitcount Prop Single', 'IBM Plex Mono', ui-monospace, monospace;
   --font-brand: 'Jacquard 12', 'Bitcount Prop Single', 'IBM Plex Mono', ui-monospace, monospace;
+  color-scheme: dark;
+}
+
+html[data-theme='light'],
+[data-theme='light'] {
+  --bg: #f2f3ee;
+  --panel: #ffffff;
+  --panel-2: #e6e7e0;
+  --text: #1a1c18;
+  --muted: #6b7068;
+  --accent: #6a9a12;
+  --accent-ink: #101110;
+  --rest: #155fcc;
+  --danger: #c44b3f;
+  --rule: #d2d5cb;
+  --backdrop: rgba(26, 28, 24, 0.4);
+  --toggle-on: #c8ccc0;
+  --toggle-knob: #ffffff;
+  --cat-strength: #e01840;
+  --cat-core: #0090a8;
+  --cat-carry: #c77700;
+  --cat-balance: #9a3fd4;
+  --cat-mobility: #1f9a0a;
+  --cat-cardio: #155fcc;
+  color-scheme: light;
 }
 
 *,
@@ -119,7 +175,7 @@ button:disabled {
 
 button.accent {
   background: var(--accent);
-  color: #101110;
+  color: var(--accent-ink);
   border-color: var(--accent);
   font-weight: 600;
 }
@@ -159,7 +215,7 @@ a {
 
 .display {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 300;
   font-variant-numeric: tabular-nums;
 }
 
@@ -184,18 +240,11 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 16px 0 8px;
+  margin: 18px 0 18px;
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--cat, var(--muted));
-}
-
-.cat-heading::before {
-  content: '';
-  width: 12px;
-  height: 1px;
-  background: var(--cat, var(--muted));
 }
 
 .stack {
@@ -236,7 +285,7 @@ a {
 
 .page-title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 300;
   font-size: 28px;
   margin: 8px 0 4px;
   letter-spacing: 0.04em;
@@ -264,7 +313,7 @@ a {
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--backdrop);
   z-index: 40;
 }
 

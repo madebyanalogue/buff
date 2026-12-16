@@ -1,5 +1,21 @@
 <script setup lang="ts">
+import { applyTheme } from '../../shared/types'
+
 const buff = useBuffStore()
+const theme = computed(() => buff.settings?.theme ?? 'dark')
+
+useHead(() => ({
+  htmlAttrs: {
+    'data-theme': theme.value,
+  },
+  meta: [
+    { name: 'theme-color', content: theme.value === 'light' ? '#f2f3ee' : '#101110' },
+  ],
+}))
+
+watch(theme, (next) => {
+  applyTheme(next)
+}, { immediate: true })
 
 onMounted(() => {
   buff.init()

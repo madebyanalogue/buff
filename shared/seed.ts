@@ -1,6 +1,7 @@
 import type { Exercise, ExerciseGuide, Slot, WeekPlan, Settings } from './types'
 import { scaleTargets } from './progress'
 import { weekStartMonday } from './dates'
+import { DEFAULT_PROGRAMME_ID, getProgramme, slotTargetsForProgramme } from './programmes'
 
 const VERIFIED = '2026-03-16'
 
@@ -86,14 +87,22 @@ export function buildSeed(preset: 'reduced' | 'full' = 'reduced'): {
 
   const fullTargets: Record<string, number> = {}
   for (const s of slots) fullTargets[s.id] = s.targetSets
-  const slotTargets = scaleTargets(fullTargets, preset)
+  const starter = getProgramme(DEFAULT_PROGRAMME_ID)
+  const programmeTargets = slotTargetsForProgramme(starter, slots)
+  const slotTargets = scaleTargets(programmeTargets, preset)
 
   const weekPlan: WeekPlan = {
     weekStartLocal: weekStartMonday(),
     slotTargets,
-    cardioMinutes: 60,
-    mobilityDays: 5,
-    strengthDays: 2,
+    cardioMinutes: starter.cardioMinutes ?? 60,
+    mobilityDays: starter.mobilityDays ?? 5,
+    strengthDays: starter.strengthDays ?? 2,
+    boostedSlotTargets: { ...fullTargets },
+    boostedCardioMinutes: 90,
+    boostedMobilityDays: 7,
+    boostedStrengthDays: 3,
+    programmeId: DEFAULT_PROGRAMME_ID,
+    systemId: DEFAULT_PROGRAMME_ID,
   }
 
   const settings: Settings = {
@@ -101,7 +110,9 @@ export function buildSeed(preset: 'reduced' | 'full' = 'reduced'): {
     schemaVersion: 1,
     units: 'kg',
     onboardingPreset: preset,
-    onboardingComplete: false,
+    onboardingComplete: true,
+    boostedEnabled: false,
+    theme: 'dark',
     restTimerDefaultSeconds: 90,
   }
 

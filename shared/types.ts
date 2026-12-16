@@ -7,6 +7,9 @@ export type Difficulty = 'easy' | 'comfortable' | 'challenging' | 'too_difficult
 export type ActivityType = 'cardio' | 'mobility' | 'sit_break'
 export type MediaType = 'article' | 'video' | 'page'
 export type OnboardingPreset = 'reduced' | 'full'
+/** Standard and boosted week goals are tracked separately. */
+export type ProgressTrack = 'standard' | 'boosted'
+export type ThemeMode = 'dark' | 'light'
 
 export interface GuideSource {
   name: string
@@ -55,12 +58,37 @@ export interface Slot {
   defaultExerciseId: string
 }
 
+/** Curated subset of the library for a focus week (resistance, flexibility, …). */
+export interface Programme {
+  id: string
+  name: string
+  focus: string
+  description: string
+  color: string
+  order: number
+  exerciseIds: string[]
+  /** Weekly set targets while this programme is active; missing slots → 0. */
+  slotTargets: Record<string, number>
+  cardioMinutes?: number
+  mobilityDays?: number
+  strengthDays?: number
+}
+
 export interface WeekPlan {
   weekStartLocal: string
   slotTargets: Record<string, number>
   cardioMinutes: number
   mobilityDays: number
   strengthDays: number
+  /** Separate boosted-track targets — do not share progress with standard. */
+  boostedSlotTargets: Record<string, number>
+  boostedCardioMinutes: number
+  boostedMobilityDays: number
+  boostedStrengthDays: number
+  /** Active programme for this week. */
+  programmeId?: string
+  /** @deprecated Prefer programmeId — kept for older local data. */
+  systemId?: string
 }
 
 export interface Block {
@@ -76,6 +104,8 @@ export interface Session {
   startedAt: string
   endedAt: string | null
   status: SessionStatus
+  /** Set while status is paused; cleared on resume (also shifts startedAt). */
+  pausedAt?: string | null
   blocks: Block[]
   notes: string
 }
@@ -97,6 +127,8 @@ export interface SetLog {
   difficulty: Difficulty | null
   notes: string
   deleted: boolean
+  /** Defaults to standard when missing (older backups). */
+  track: ProgressTrack
 }
 
 export interface ActivityLog {
@@ -107,6 +139,8 @@ export interface ActivityLog {
   intensity: string | null
   exerciseId: string | null
   notes: string
+  /** Defaults to standard when missing (older backups). */
+  track: ProgressTrack
 }
 
 export interface Settings {
@@ -115,7 +149,30 @@ export interface Settings {
   units: 'kg' | 'lb'
   onboardingPreset: OnboardingPreset
   onboardingComplete: boolean
+  /** When on, Today shows the separate boosted panel + slot list. */
+  boostedEnabled: boolean
+  theme: ThemeMode
   restTimerDefaultSeconds: number
+}
+
+export function applyTheme(theme: ThemeMode) {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.setAttribute('data-theme', theme)
+  root.style.colorScheme = theme
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f2f3ee' : '#101110')
+}
+
+/** Default boosted-track week meta (independent of standard). */
+export const BOOSTED_WEEK = {
+  cardioMinutes: 90,
+  mobilityDays: 7,
+  strengthDays: 3,
+} as const
+
+export function logTrack(log: { track?: ProgressTrack | null }): ProgressTrack {
+  return log.track === 'boosted' ? 'boosted' : 'standard'
 }
 
 export interface BackupPayload {

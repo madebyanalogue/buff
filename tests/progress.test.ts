@@ -41,6 +41,22 @@ function set(partial: Partial<SetLog> & Pick<SetLog, 'id' | 'exerciseId' | 'slot
     difficulty: null,
     notes: '',
     deleted: false,
+    track: 'standard',
+    ...partial,
+  }
+}
+
+function plan(partial: Partial<WeekPlan> = {}): WeekPlan {
+  return {
+    weekStartLocal: '2026-03-16',
+    slotTargets: { 'slot-curl': 4, 'slot-knee': 4 },
+    cardioMinutes: 60,
+    mobilityDays: 5,
+    strengthDays: 2,
+    boostedSlotTargets: { 'slot-curl': 4, 'slot-knee': 4 },
+    boostedCardioMinutes: 90,
+    boostedMobilityDays: 7,
+    boostedStrengthDays: 3,
     ...partial,
   }
 }
@@ -63,17 +79,10 @@ describe('acceptance: curls across sessions', () => {
       set({ id: '4', exerciseId: 'ex-cable-curl', slotId: 'slot-curl', localDate: '2026-03-19' }),
       set({ id: '5', exerciseId: 'ex-db-curl', slotId: 'slot-curl', localDate: '2026-03-19' }),
     ]
-    const plan: WeekPlan = {
-      weekStartLocal: weekStart,
-      slotTargets: { 'slot-curl': 4, 'slot-knee': 4 },
-      cardioMinutes: 60,
-      mobilityDays: 5,
-      strengthDays: 2,
-    }
     const progress = computeWeekProgress({
       weekStartLocal: weekStart,
       slots: [curlSlot, kneeSlot],
-      plan,
+      plan: plan({ weekStartLocal: weekStart }),
       setLogs: logs,
       activityLogs: [],
     })
@@ -141,26 +150,53 @@ describe('scaleTargets', () => {
 describe('activity tracking', () => {
   it('sums cardio minutes and unique mobility days', () => {
     const activities: ActivityLog[] = [
-      { id: '1', type: 'cardio', localDate: '2026-03-16', durationMinutes: 20, intensity: null, exerciseId: 'ex-walk', notes: '' },
-      { id: '2', type: 'cardio', localDate: '2026-03-17', durationMinutes: 30, intensity: null, exerciseId: 'ex-walk', notes: '' },
-      { id: '3', type: 'mobility', localDate: '2026-03-16', durationMinutes: 8, intensity: null, exerciseId: null, notes: '' },
-      { id: '4', type: 'mobility', localDate: '2026-03-16', durationMinutes: 5, intensity: null, exerciseId: null, notes: '' },
-      { id: '5', type: 'mobility', localDate: '2026-03-18', durationMinutes: 10, intensity: null, exerciseId: null, notes: '' },
+      { id: '1', type: 'cardio', localDate: '2026-03-16', durationMinutes: 20, intensity: null, exerciseId: 'ex-walk', notes: '', track: 'standard' },
+      { id: '2', type: 'cardio', localDate: '2026-03-17', durationMinutes: 30, intensity: null, exerciseId: 'ex-walk', notes: '', track: 'standard' },
+      { id: '3', type: 'mobility', localDate: '2026-03-16', durationMinutes: 8, intensity: null, exerciseId: null, notes: '', track: 'standard' },
+      { id: '4', type: 'mobility', localDate: '2026-03-16', durationMinutes: 5, intensity: null, exerciseId: null, notes: '', track: 'standard' },
+      { id: '5', type: 'mobility', localDate: '2026-03-18', durationMinutes: 10, intensity: null, exerciseId: null, notes: '', track: 'standard' },
     ]
     const progress = computeWeekProgress({
       weekStartLocal: '2026-03-16',
       slots: [curlSlot],
-      plan: {
-        weekStartLocal: '2026-03-16',
-        slotTargets: { 'slot-curl': 4 },
-        cardioMinutes: 60,
-        mobilityDays: 5,
-        strengthDays: 2,
-      },
+      plan: plan({ slotTargets: { 'slot-curl': 4 } }),
       setLogs: [],
       activityLogs: activities,
     })
     expect(progress.cardioMinutes).toBe(50)
     expect(progress.mobilityDays).toBe(2)
+  })
+
+  it('keeps boosted activities segmented from standard', () => {
+    const activities: ActivityLog[] = [
+      { id: '1', type: 'cardio', localDate: '2026-03-16', durationMinutes: 20, intensity: null, exerciseId: 'ex-walk', notes: '', track: 'standard' },
+      { id: '2', type: 'cardio', localDate: '2026-03-16', durationMinutes: 40, intensity: null, exerciseId: 'ex-walk', notes: '', track: 'boosted' },
+    ]
+    const logs = [
+      set({ id: 's1', exerciseId: 'ex-db-curl', slotId: 'slot-curl', track: 'standard' }),
+      set({ id: 'b1', exerciseId: 'ex-db-curl', slotId: 'slot-curl', track: 'boosted' }),
+      set({ id: 'b2', exerciseId: 'ex-db-curl', slotId: 'slot-curl', track: 'boosted' }),
+    ]
+    const weekPlan = plan({ slotTargets: { 'slot-curl': 4 }, boostedSlotTargets: { 'slot-curl': 4 } })
+    const standard = computeWeekProgress({
+      weekStartLocal: '2026-03-16',
+      slots: [curlSlot],
+      plan: weekPlan,
+      setLogs: logs,
+      activityLogs: activities,
+      track: 'standard',
+    })
+    const boosted = computeWeekProgress({
+      weekStartLocal: '2026-03-16',
+      slots: [curlSlot],
+      plan: weekPlan,
+      setLogs: logs,
+      activityLogs: activities,
+      track: 'boosted',
+    })
+    expect(standard.cardioMinutes).toBe(20)
+    expect(boosted.cardioMinutes).toBe(40)
+    expect(standard.slots[0]?.completed).toBe(1)
+    expect(boosted.slots[0]?.completed).toBe(2)
   })
 })

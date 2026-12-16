@@ -5,6 +5,7 @@ import type { BackupPayload } from '../../shared/types'
 const buff = useBuffStore()
 const message = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
+const lightMode = computed(() => buff.settings?.theme === 'light')
 
 async function exportData() {
   const payload = await buff.exportBackup()
@@ -46,11 +47,33 @@ async function saveUnits(units: 'kg' | 'lb') {
 async function saveRest(seconds: number) {
   await buff.updateSettings({ restTimerDefaultSeconds: seconds })
 }
+
+async function toggleLightMode() {
+  const next = lightMode.value ? 'dark' : 'light'
+  await buff.updateSettings({ theme: next })
+}
 </script>
 
 <template>
   <div>
     <h1 class="page-title">Settings</h1>
+
+    <div class="section-title">Appearance</div>
+    <button
+      type="button"
+      class="theme-card"
+      role="switch"
+      :aria-checked="lightMode"
+      :class="{ on: lightMode }"
+      aria-label="Light mode"
+      @click="toggleLightMode"
+    >
+      <div class="label">Light mode</div>
+      <span class="theme-card-state muted">{{ lightMode ? 'On' : 'Off' }}</span>
+      <span class="enable-toggle" :class="{ on: lightMode }" aria-hidden="true">
+        <span class="enable-knob" />
+      </span>
+    </button>
 
     <div class="section-title">Units</div>
     <div class="row">
@@ -67,12 +90,6 @@ async function saveRest(seconds: number) {
       <button type="button" @click="saveRest(120)">120s</button>
     </div>
     <p class="muted">Current: {{ buff.settings?.restTimerDefaultSeconds ?? 90 }}s (optional, never mandatory)</p>
-
-    <div class="section-title">Targets preset</div>
-    <div class="row">
-      <button type="button" @click="buff.completeOnboarding('reduced')">Apply reduced</button>
-      <button type="button" @click="buff.completeOnboarding('full')">Apply full</button>
-    </div>
 
     <div class="section-title">Backup / restore</div>
     <p class="muted">
@@ -96,6 +113,62 @@ async function saveRest(seconds: number) {
 </template>
 
 <style scoped>
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 50%;
+  aspect-ratio: 1;
+  margin-bottom: 4px;
+  padding: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  min-width: 0;
+  min-height: 0;
+}
+.theme-card-state {
+  margin-top: auto;
+  font-size: 12px;
+}
+.enable-toggle {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 16px;
+  flex-shrink: 0;
+  border-radius: 32px;
+  background: var(--panel-2);
+  transition: background-color 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.enable-toggle.on {
+  background: var(--toggle-on);
+}
+.enable-knob {
+  position: absolute;
+  top: 2px;
+  left: 1px;
+  width: 15px;
+  height: 12px;
+  background: var(--toggle-knob);
+  border-radius: 31px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  will-change: transform;
+}
+.enable-toggle.on .enable-knob {
+  transform: translateX(17px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .enable-toggle,
+  .enable-knob {
+    transition: none;
+  }
+}
 .refs {
   padding-left: 18px;
   margin: 0;
