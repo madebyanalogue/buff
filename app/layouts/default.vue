@@ -2,8 +2,10 @@
 import { applyTheme } from '../../shared/types'
 
 const buff = useBuffStore()
+const route = useRoute()
 const theme = computed(() => buff.settings?.theme ?? 'dark')
 const showDetails = computed(() => !!buff.settings?.showDetails)
+const isSettings = computed(() => route.path.startsWith('/settings'))
 
 useHead(() => ({
   htmlAttrs: {
@@ -34,7 +36,7 @@ async function toggleDetails() {
       <div class="top-actions">
         <button
           type="button"
-          class="details-toggle"
+          class="header-icon"
           :class="{ on: showDetails }"
           role="switch"
           :aria-checked="showDetails"
@@ -42,13 +44,20 @@ async function toggleDetails() {
           @click="toggleDetails"
         >
           <DotMatrixIcon
-            :name="showDetails ? 'lamp' : 'lampOff'"
+            :name="showDetails ? 'infoOn' : 'info'"
             :active="showDetails"
             :size="22"
             label=""
           />
         </button>
-        <NuxtLink to="/settings" class="settings-link label" aria-label="Settings">Settings</NuxtLink>
+        <NuxtLink
+          to="/settings"
+          class="header-icon"
+          :class="{ on: isSettings }"
+          aria-label="Settings"
+        >
+          <DotMatrixIcon name="settings" :active="isSettings" :size="22" label="" />
+        </NuxtLink>
       </div>
     </header>
     <PwaUpdatePrompt />
@@ -93,7 +102,7 @@ async function toggleDetails() {
   align-items: center;
   gap: 4px;
 }
-.details-toggle {
+.header-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -105,13 +114,10 @@ async function toggleDetails() {
   border: 0;
   background: transparent;
   color: var(--muted);
+  text-decoration: none;
 }
-.details-toggle.on {
+.header-icon.on {
   color: var(--accent);
-}
-.settings-link {
-  color: var(--muted);
-  padding: 8px 4px;
 }
 .main {
   padding-top: 8px;

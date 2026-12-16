@@ -1,5 +1,5 @@
 <script setup lang="ts">
-export type DotPattern = 'lift' | 'cardio' | 'mobility' | 'check' | 'timer' | 'progress' | 'today' | 'week' | 'session' | 'library' | 'history' | 'lamp' | 'lampOff' | 'block' | 'search'
+export type DotPattern = 'lift' | 'cardio' | 'mobility' | 'check' | 'timer' | 'progress' | 'today' | 'week' | 'session' | 'library' | 'history' | 'lamp' | 'lampOff' | 'block' | 'search' | 'settings' | 'info' | 'infoOn'
 
 const props = withDefaults(defineProps<{
   name: DotPattern
@@ -154,6 +154,36 @@ const PATTERNS: Record<DotPattern, number[]> = {
     0,0,0,0,1,0,0,
     0,0,0,0,0,1,0,
     0,0,0,0,0,0,0,
+  ],
+  /** Bar chart / settings */
+  settings: [
+    0,0,0,0,0,0,0,
+    0,0,0,0,0,1,0,
+    0,0,0,1,0,1,0,
+    0,1,0,1,0,1,0,
+    0,1,0,1,0,1,0,
+    0,1,0,1,0,1,0,
+    0,1,0,1,0,1,0,
+  ],
+  /** Square outline (details off) */
+  info: [
+    1,1,1,1,1,1,1,
+    1,0,0,0,0,0,1,
+    1,0,0,0,0,0,1,
+    1,0,0,0,0,0,1,
+    1,0,0,0,0,0,1,
+    1,0,0,0,0,0,1,
+    1,1,1,1,1,1,1,
+  ],
+  /** Square with center dot (details on) */
+  infoOn: [
+    1,1,1,1,1,1,1,
+    1,0,0,0,0,0,1,
+    1,0,0,0,0,0,1,
+    1,0,0,1,0,0,1,
+    1,0,0,0,0,0,1,
+    1,0,0,0,0,0,1,
+    1,1,1,1,1,1,1,
   ],
 }
 
