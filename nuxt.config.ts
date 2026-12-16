@@ -1,0 +1,57 @@
+// https://nuxt.com/docs/api/configuration/nuxt-config
+export default defineNuxtConfig({
+  compatibilityDate: '2025-07-15',
+  devtools: { enabled: true },
+  ssr: false,
+  css: ['~/assets/css/main.css'],
+  modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
+  app: {
+    head: {
+      title: 'BUFF',
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'theme-color', content: '#101110' },
+        { name: 'description', content: 'Offline-first personal gym instrument' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+      ],
+      link: [
+        { rel: 'icon', type: 'image/png', href: '/favicon.png' },
+        { rel: 'apple-touch-icon', href: '/icons/icon-192.png' },
+      ],
+    },
+  },
+  nitro: {
+    preset: 'static',
+  },
+  pwa: {
+    registerType: 'prompt',
+    manifest: {
+      name: 'BUFF',
+      short_name: 'BUFF',
+      description: 'Personal gym training instrument',
+      theme_color: '#101110',
+      background_color: '#101110',
+      display: 'standalone',
+      orientation: 'portrait',
+      start_url: '/',
+      icons: [
+        { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    generateSW: {
+      navigateFallback: '/',
+      globPatterns: ['**/*.{js,css,html,png,ico,svg,woff2,json}'],
+    },
+    client: {
+      installPrompt: true,
+      periodicSyncForUpdates: 3600,
+    },
+    devOptions: {
+      enabled: true,
+      type: 'module',
+    },
+  },
+})
