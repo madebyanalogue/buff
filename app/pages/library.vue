@@ -454,7 +454,7 @@ function onSearchKeydown(event: KeyboardEvent) {
 .enable-knob {
   position: absolute;
   top: 2px;
-  left: 1px;
+  left: 2px;
   width: 15px;
   height: 12px;
   background: var(--toggle-knob);
@@ -464,14 +464,14 @@ function onSearchKeydown(event: KeyboardEvent) {
   will-change: transform;
 }
 .enable-toggle.on .enable-knob {
-  transform: translateX(17px);
+  transform: translateX(15px);
   background: var(--toggle-knob);
 }
 .enable-toggle:active .enable-knob {
   width: 17px;
 }
 .enable-toggle.on:active .enable-knob {
-  transform: translateX(15px);
+  transform: translateX(13px);
 }
 @media (prefers-reduced-motion: reduce) {
   .enable-toggle,

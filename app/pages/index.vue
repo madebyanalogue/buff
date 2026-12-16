@@ -7,11 +7,11 @@ import type { ProgressTrack, Slot } from '../../shared/types'
 const buff = useBuffStore()
 const today = toLocalDateKey()
 const guideExercise = ref<string | null>(null)
-const showDetails = ref(false)
 
 const progress = computed(() => buff.weekProgress)
 const boostedProgress = computed(() => buff.boostedWeekProgress)
 const boosted = computed(() => !!buff.settings?.boostedEnabled)
+const showDetails = computed(() => !!buff.settings?.showDetails)
 const activeProgramme = computed(() => getProgramme(buff.activeProgrammeId))
 
 function groupSlotsForTrack(track: ProgressTrack) {
@@ -43,34 +43,6 @@ const boostedSlotsGrouped = computed(() => groupSlotsForTrack('boosted'))
 
 async function toggleBoosted() {
   await buff.updateSettings({ boostedEnabled: !boosted.value })
-}
-
-async function logBoostedCardio() {
-  const minutes = Number(window.prompt('Boosted cardio minutes', '20'))
-  if (!minutes || minutes <= 0) return
-  await buff.logActivity({
-    type: 'cardio',
-    localDate: today,
-    durationMinutes: minutes,
-    intensity: 'moderate',
-    exerciseId: 'ex-walk',
-    notes: '',
-    track: 'boosted',
-  })
-}
-
-async function logBoostedMobility() {
-  const minutes = Number(window.prompt('Boosted mobility minutes', '8'))
-  if (!minutes || minutes <= 0) return
-  await buff.logActivity({
-    type: 'mobility',
-    localDate: today,
-    durationMinutes: minutes,
-    intensity: null,
-    exerciseId: null,
-    notes: '',
-    track: 'boosted',
-  })
 }
 
 const openGuide = computed(() => {
@@ -125,40 +97,7 @@ function programmeLetter(name: string) {
       >{{ programmeLetter(activeProgramme.name) }}</span>
     </div>
 
-    <div class="row between boost-row">
-      <div>
-        <div class="label">Boosted</div>
-        <p class="muted" style="margin:0">Separate targets and activities from the standard week</p>
-      </div>
-      <button
-        type="button"
-        class="enable-toggle"
-        :class="{ on: boosted }"
-        role="switch"
-        :aria-checked="boosted"
-        aria-label="Boosted workout"
-        @click="toggleBoosted"
-      >
-        <span class="enable-knob" aria-hidden="true" />
-      </button>
-    </div>
-
     <SessionTimer />
-
-    <div class="row between details-row">
-      <span class="label">Details</span>
-      <button
-        type="button"
-        class="enable-toggle"
-        :class="{ on: showDetails }"
-        role="switch"
-        :aria-checked="showDetails"
-        aria-label="Show exercise details"
-        @click="showDetails = !showDetails"
-      >
-        <span class="enable-knob" aria-hidden="true" />
-      </button>
-    </div>
 
     <template v-for="group in standardSlotsGrouped" :key="group.category">
       <div class="cat-heading" :style="{ '--cat': CATEGORY_COLOR[group.category] }">
@@ -206,45 +145,10 @@ function programmeLetter(name: string) {
     </p>
 
     <template v-if="boosted">
-      <div class="panel stack boosted-panel">
-        <div class="row between">
-          <span class="label">Boosted strength</span>
-          <span class="display accent-text">{{ Math.round(boostedProgress?.strengthCoverage ?? 0) }}%</span>
-        </div>
-        <DotLights
-          variant="bar"
-          :completed="Math.round((boostedProgress?.strengthCoverage ?? 0) / 10)"
-          :target="10"
-          label="Boosted strength coverage"
-        />
-        <div class="row between">
-          <span class="label">Boosted cardio</span>
-          <span class="display accent-text">{{ boostedProgress?.cardioMinutes ?? 0 }}/{{ boostedProgress?.cardioTarget ?? 90 }}</span>
-        </div>
-        <DotLights
-          variant="bar"
-          :completed="Math.min(10, Math.round(((boostedProgress?.cardioMinutes ?? 0) / (boostedProgress?.cardioTarget || 1)) * 10))"
-          :target="10"
-          label="Boosted cardio minutes"
-        />
-        <div class="row between">
-          <span class="label">Boosted mobility</span>
-          <span class="display accent-text">{{ boostedProgress?.mobilityDays ?? 0 }}/{{ boostedProgress?.mobilityTarget ?? 7 }}</span>
-        </div>
-        <DotLights
-          variant="bar"
-          :completed="boostedProgress?.mobilityDays ?? 0"
-          :target="boostedProgress?.mobilityTarget ?? 7"
-          label="Boosted mobility days"
-        />
-        <div class="row boost-actions">
-          <button type="button" @click="logBoostedCardio">Log cardio</button>
-          <button type="button" @click="logBoostedMobility">Log mobility</button>
-        </div>
-      </div>
-
-      <div class="section-title">Boosted slots</div>
-      <p class="muted" style="margin-top:0">Separate from standard — sets here only count toward boosted.</p>
+      <div class="section-title">Boost</div>
+      <p class="muted boost-copy">
+        Extended picks for {{ activeProgramme.name }} — extras and repeats that sit outside the core week.
+      </p>
       <template v-for="group in boostedSlotsGrouped" :key="`boost-${group.category}`">
         <div class="cat-heading" :style="{ '--cat': CATEGORY_COLOR[group.category] }">
           {{ CATEGORY_LABEL[group.category] }}
@@ -270,7 +174,7 @@ function programmeLetter(name: string) {
                 :completed="item.progress.completed"
                 :target="item.progress.target"
                 :lit-states="buff.slotLightStates(item.slot.id, item.progress.target, 'boosted')"
-                :label="`${item.slot.name} boosted ${item.progress.completed} of ${item.progress.target}`"
+                :label="`${item.slot.name} boost ${item.progress.completed} of ${item.progress.target}`"
                 @toggle-light="(i) => buff.toggleSlotLight(item.slot.id, i, 'boosted')"
               />
             </div>
@@ -286,8 +190,20 @@ function programmeLetter(name: string) {
           </div>
         </div>
       </template>
-      <p v-if="!boostedSlotsGrouped.length" class="muted">No boosted slot targets set.</p>
+      <p v-if="!boostedSlotsGrouped.length" class="muted">No boost recommendations for this programme.</p>
     </template>
+
+    <button
+      type="button"
+      class="boost-btn"
+      :class="{ on: boosted }"
+      role="switch"
+      :aria-checked="boosted"
+      aria-label="Boost — show extended programme exercises"
+      @click="toggleBoosted"
+    >
+      Boost
+    </button>
 
     <ExerciseGuideSheet
       :exercise="openGuide.exercise"
@@ -313,27 +229,26 @@ function programmeLetter(name: string) {
   flex-shrink: 0;
   line-height: 1;
 }
-.boost-row {
-  margin: 14px 0 10px;
-  align-items: center;
-  gap: 12px;
+.boost-copy {
+  margin: 0 0 8px;
 }
-.boosted-panel {
-  margin-top: 16px;
-  margin-bottom: 4px;
+.boost-btn {
+  width: 100%;
+  margin-top: 20px;
+  min-height: var(--touch);
+  border: 1px solid var(--rule);
+  background: var(--panel);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.boost-actions {
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.boost-actions button {
-  flex: 1;
-  min-width: 120px;
-}
-.details-row {
-  align-items: center;
-  gap: 12px;
-  margin: 12px 0 4px;
+.boost-btn.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--accent);
 }
 .today-card {
   display: flex;
@@ -377,52 +292,5 @@ function programmeLetter(name: string) {
   font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--text);
-}
-.enable-toggle {
-  --toggle: var(--accent);
-  position: relative;
-  width: 34px;
-  height: 16px;
-  min-width: 34px;
-  min-height: 16px;
-  padding: 0;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 32px;
-  background: var(--panel-2);
-  transition:
-    background-color 280ms cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.enable-toggle.on {
-  background: var(--toggle-on);
-}
-.enable-knob {
-  position: absolute;
-  top: 2px;
-  left: 1px;
-  width: 15px;
-  height: 12px;
-  background: var(--toggle-knob);
-  border-radius: 31px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
-  will-change: transform;
-}
-.enable-toggle.on .enable-knob {
-  transform: translateX(17px);
-  background: var(--toggle-knob);
-}
-.enable-toggle:active .enable-knob {
-  width: 17px;
-}
-.enable-toggle.on:active .enable-knob {
-  transform: translateX(15px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .enable-toggle,
-  .enable-knob {
-    transition: none;
-  }
 }
 </style>

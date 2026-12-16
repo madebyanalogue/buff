@@ -32,6 +32,12 @@ const category = computed(() => {
 
 const catColor = computed(() => (category.value ? CATEGORY_COLOR[category.value] : undefined))
 
+const equipmentLabel = computed(() => {
+  const fromGuide = props.guide?.equipment?.trim()
+  if (fromGuide && fromGuide !== 'As listed') return fromGuide
+  return props.exercise?.equipment?.trim() || '—'
+})
+
 const weightDraft = ref<number | null>(null)
 const editDraft = ref({
   repMin: null as number | null,
@@ -124,151 +130,209 @@ async function saveEdit() {
     <Transition name="sheet-up">
       <aside
         v-if="exercise && guide"
-        class="sheet"
+        class="sheet exercise-sheet"
         role="dialog"
         aria-modal="true"
         :aria-label="exercise.name"
       >
-      <div class="row between">
-        <div>
-          <div class="label" :style="{ color: catColor }">
-            {{ category ? CATEGORY_LABEL[category] : 'Exercise' }}
+        <div class="sheet-head row between">
+          <div>
+            <div class="label" :style="{ color: catColor }">
+              {{ category ? CATEGORY_LABEL[category] : 'Exercise' }}
+            </div>
+            <h2 class="page-title sheet-title">{{ exercise.name }}</h2>
           </div>
-          <h2 class="page-title" style="font-size:22px;margin:4px 0">{{ exercise.name }}</h2>
+          <button type="button" class="ghost" aria-label="Close" @click="emit('close')">Close</button>
         </div>
-        <button type="button" class="ghost" aria-label="Close" @click="emit('close')">Close</button>
-      </div>
 
-      <div class="tabs" role="tablist" aria-label="Exercise sections">
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tab === 'overview'"
-          :class="{ on: tab === 'overview' }"
-          @click="tab = 'overview'"
-        >
-          Overview
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tab === 'guide'"
-          :class="{ on: tab === 'guide' }"
-          @click="tab = 'guide'"
-        >
-          Guide
-        </button>
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tab === 'edit'"
-          :class="{ on: tab === 'edit' }"
-          @click="tab = 'edit'"
-        >
-          Edit
-        </button>
-      </div>
+        <div class="sheet-body">
+          <div v-show="tab === 'overview'" role="tabpanel" class="overview">
+            <section class="ov-block">
+              <div class="section-title">Equipment</div>
+              <p class="ov-value">{{ equipmentLabel }}</p>
+            </section>
 
-      <div v-show="tab === 'overview'" role="tabpanel">
-        <p class="muted" style="margin:0 0 8px">{{ guide.equipment }}</p>
-        <p v-if="repLabel" class="meta muted">{{ repLabel }} · {{ weightLabel }}</p>
+            <section v-if="repLabel" class="ov-block">
+              <div class="section-title">Prescription</div>
+              <p class="ov-value">{{ repLabel }}</p>
+            </section>
 
-        <div v-if="exercise.weightMode !== 'bodyweight'" class="section-title">Working weight</div>
-        <div v-if="exercise.weightMode !== 'bodyweight'" class="weight-edit">
-          <div class="row">
-            <button type="button" aria-label="Decrease weight" @click="bumpWeight(-1)">−</button>
-            <input
-              v-model.number="weightDraft"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              step="any"
-              aria-label="Working weight kilograms"
-            >
-            <button type="button" aria-label="Increase weight" @click="bumpWeight(1)">+</button>
+            <section class="ov-block">
+              <div class="section-title">Load</div>
+              <p class="ov-value">{{ weightLabel }}</p>
+              <template v-if="exercise.weightMode !== 'bodyweight'">
+                <div class="weight-edit">
+                  <div class="row">
+                    <button type="button" aria-label="Decrease weight" @click="bumpWeight(-1)">−</button>
+                    <input
+                      v-model.number="weightDraft"
+                      type="number"
+                      inputmode="decimal"
+                      min="0"
+                      step="any"
+                      aria-label="Working weight kilograms"
+                    >
+                    <button type="button" aria-label="Increase weight" @click="bumpWeight(1)">+</button>
+                  </div>
+                  <button type="button" class="accent" style="width:100%" @click="saveWeight">Save weight</button>
+                </div>
+              </template>
+            </section>
+
+            <section v-if="exercise.notes" class="ov-block">
+              <div class="section-title">Notes</div>
+              <p class="ov-value">{{ exercise.notes }}</p>
+            </section>
           </div>
-          <button type="button" class="accent" style="width:100%" @click="saveWeight">Save weight</button>
+
+          <div v-show="tab === 'guide'" role="tabpanel">
+            <div class="section-title">Setup</div>
+            <p>{{ guide.setup }}</p>
+
+            <div class="section-title">Cues</div>
+            <ol class="cues">
+              <li v-for="(cue, i) in guide.cues" :key="i">{{ cue }}</li>
+            </ol>
+
+            <div class="section-title">Common mistakes</div>
+            <ul class="cues">
+              <li v-for="(m, i) in guide.commonMistakes" :key="i">{{ m }}</li>
+            </ul>
+
+            <template v-if="guide.breathing">
+              <div class="section-title">Breathing</div>
+              <p>{{ guide.breathing }}</p>
+            </template>
+
+            <template v-if="guide.safetyNote">
+              <div class="section-title">Safety</div>
+              <p class="safety">{{ guide.safetyNote }}</p>
+            </template>
+
+            <template v-if="verifiedSources.length">
+              <div class="section-title">Demonstration</div>
+              <p class="muted" style="margin-top:0">Requires internet. Opens externally; session state is kept.</p>
+              <a
+                v-for="src in verifiedSources"
+                :key="src.url"
+                class="list-btn"
+                :href="src.url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>{{ src.name }}</span>
+                <span class="muted">{{ src.mediaType }}</span>
+              </a>
+            </template>
+            <p v-else class="muted">Offline text guidance only — no verified external demo yet.</p>
+          </div>
+
+          <div v-show="tab === 'edit'" role="tabpanel" class="stack edit-panel">
+            <label>
+              <span class="label">Rep min</span>
+              <input v-model.number="editDraft.repMin" type="number" min="0">
+            </label>
+            <label>
+              <span class="label">Rep max</span>
+              <input v-model.number="editDraft.repMax" type="number" min="0">
+            </label>
+            <label v-if="exercise.weightMode !== 'bodyweight'">
+              <span class="label">Current weight kg</span>
+              <input v-model.number="editDraft.currentWeightKg" type="number" min="0" step="any">
+            </label>
+            <label v-if="exercise.weightMode !== 'bodyweight'">
+              <span class="label">Weight step kg</span>
+              <input v-model.number="editDraft.weightStepKg" type="number" min="0" step="any">
+            </label>
+            <label v-if="exercise.slotId">
+              <span class="label">Weekly sets (rarely change)</span>
+              <input v-model.number="editDraft.weeklySets" type="number" min="0">
+            </label>
+            <label>
+              <span class="label">Notes</span>
+              <textarea v-model="editDraft.notes" rows="3" />
+            </label>
+            <button type="button" class="accent" @click="saveEdit">Save</button>
+          </div>
         </div>
-        <p v-else class="muted">Bodyweight — no load to track.</p>
 
-        <p v-if="exercise.notes" class="notes">{{ exercise.notes }}</p>
-      </div>
-
-      <div v-show="tab === 'guide'" role="tabpanel">
-        <div class="section-title">Setup</div>
-        <p>{{ guide.setup }}</p>
-
-        <div class="section-title">Cues</div>
-        <ol class="cues">
-          <li v-for="(cue, i) in guide.cues" :key="i">{{ cue }}</li>
-        </ol>
-
-        <div class="section-title">Common mistakes</div>
-        <ul class="cues">
-          <li v-for="(m, i) in guide.commonMistakes" :key="i">{{ m }}</li>
-        </ul>
-
-        <template v-if="guide.breathing">
-          <div class="section-title">Breathing</div>
-          <p>{{ guide.breathing }}</p>
-        </template>
-
-        <template v-if="guide.safetyNote">
-          <div class="section-title">Safety</div>
-          <p class="safety">{{ guide.safetyNote }}</p>
-        </template>
-
-        <template v-if="verifiedSources.length">
-          <div class="section-title">Demonstration</div>
-          <p class="muted" style="margin-top:0">Requires internet. Opens externally; session state is kept.</p>
-          <a
-            v-for="src in verifiedSources"
-            :key="src.url"
-            class="list-btn"
-            :href="src.url"
-            target="_blank"
-            rel="noopener noreferrer"
+        <div class="tabs" role="tablist" aria-label="Exercise sections">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab === 'overview'"
+            :class="{ on: tab === 'overview' }"
+            @click="tab = 'overview'"
           >
-            <span>{{ src.name }}</span>
-            <span class="muted">{{ src.mediaType }}</span>
-          </a>
-        </template>
-        <p v-else class="muted">Offline text guidance only — no verified external demo yet.</p>
-      </div>
-
-      <div v-show="tab === 'edit'" role="tabpanel" class="stack edit-panel">
-        <label>
-          <span class="label">Rep min</span>
-          <input v-model.number="editDraft.repMin" type="number" min="0">
-        </label>
-        <label>
-          <span class="label">Rep max</span>
-          <input v-model.number="editDraft.repMax" type="number" min="0">
-        </label>
-        <label v-if="exercise.weightMode !== 'bodyweight'">
-          <span class="label">Current weight kg</span>
-          <input v-model.number="editDraft.currentWeightKg" type="number" min="0" step="any">
-        </label>
-        <label v-if="exercise.weightMode !== 'bodyweight'">
-          <span class="label">Weight step kg</span>
-          <input v-model.number="editDraft.weightStepKg" type="number" min="0" step="any">
-        </label>
-        <label v-if="exercise.slotId">
-          <span class="label">Weekly sets (rarely change)</span>
-          <input v-model.number="editDraft.weeklySets" type="number" min="0">
-        </label>
-        <label>
-          <span class="label">Notes</span>
-          <textarea v-model="editDraft.notes" rows="3" />
-        </label>
-        <button type="button" class="accent" @click="saveEdit">Save</button>
-      </div>
+            Overview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab === 'guide'"
+            :class="{ on: tab === 'guide' }"
+            @click="tab = 'guide'"
+          >
+            Guide
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab === 'edit'"
+            :class="{ on: tab === 'edit' }"
+            @click="tab = 'edit'"
+          >
+            Edit
+          </button>
+        </div>
       </aside>
     </Transition>
   </Teleport>
 </template>
 
 <style scoped>
+.exercise-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.sheet-head {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+.sheet-title {
+  font-size: 22px;
+  margin: 4px 0 0;
+}
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+}
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ov-block {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ov-block:last-child {
+  border-bottom: 0;
+}
+.ov-block .section-title {
+  margin: 0 0 6px;
+}
+.ov-value {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
 .sheet-fade-enter-active,
 .sheet-fade-leave-active {
   transition: opacity 280ms ease;
@@ -305,11 +369,13 @@ async function saveEdit() {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0;
-  margin: 8px 0 14px;
+  flex-shrink: 0;
+  margin: 0;
   border: 1px solid var(--rule);
+  background: var(--panel);
 }
 .tabs button {
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   border-right: 1px solid var(--rule);
   background: transparent;
@@ -325,23 +391,14 @@ async function saveEdit() {
   background: var(--panel-2);
   color: var(--text);
 }
-.meta {
-  margin: 0 0 12px;
-  font-size: 12px;
-}
 .weight-edit {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-top: 10px;
 }
 .weight-edit input {
   text-align: center;
-}
-.notes {
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 13px;
 }
 .edit-panel {
   margin-top: 4px;

@@ -149,8 +149,10 @@ export interface Settings {
   units: 'kg' | 'lb'
   onboardingPreset: OnboardingPreset
   onboardingComplete: boolean
-  /** When on, Today shows the separate boosted panel + slot list. */
+  /** When on, Today shows extended/boost exercise recommendations. */
   boostedEnabled: boolean
+  /** Global: show reps/load/equipment details on exercise rows. */
+  showDetails: boolean
   theme: ThemeMode
   restTimerDefaultSeconds: number
 }

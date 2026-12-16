@@ -95,6 +95,7 @@ html[data-theme='dark'],
   --touch: 44px;
   --shell: 420px;
   --nav-h: calc(56px + env(safe-area-inset-bottom, 0px));
+  --header-h: calc(52px + env(safe-area-inset-top, 0px));
   --font-ui: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-display: 'Bitcount Prop Single', 'IBM Plex Mono', ui-monospace, monospace;
   --font-brand: 'Jacquard 12', 'Bitcount Prop Single', 'IBM Plex Mono', ui-monospace, monospace;
@@ -276,7 +277,7 @@ a {
   margin: 0 auto;
   min-height: 100dvh;
   padding:
-    env(safe-area-inset-top, 0px)
+    var(--header-h)
     12px
     calc(var(--nav-h) + 12px)
     12px;

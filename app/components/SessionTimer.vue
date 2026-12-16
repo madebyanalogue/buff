@@ -2,14 +2,18 @@
 import {
   formatClockFromSeconds,
   formatDigitalClock,
-  gymInOutLabelOnDay,
   gymMinutesOnDay,
   sessionElapsedMs,
 } from '../../shared/sessionTime'
 import { toLocalDateKey } from '../../shared/dates'
 
 const buff = useBuffStore()
+const router = useRouter()
 const today = toLocalDateKey()
+
+function goSession() {
+  void router.push('/session')
+}
 
 const mode = ref<'work' | 'rest'>('work')
 const restLeft = ref(0)
@@ -39,8 +43,6 @@ const restDisplay = computed(() => formatClockFromSeconds(restLeft.value))
 const display = computed(() => (mode.value === 'rest' ? restDisplay.value : workDisplay.value))
 
 const todayGymMin = computed(() => gymMinutesOnDay(buff.sessions, today, nowMs.value))
-
-const inOutLabel = computed(() => gymInOutLabelOnDay(buff.sessions, today))
 
 const headLabel = computed(() => {
   if (mode.value === 'rest') return 'Rest'
@@ -108,6 +110,13 @@ async function resume() {
   nowMs.value = Date.now()
 }
 
+async function clearSession() {
+  if (!paused.value) return
+  clearRest()
+  await buff.discardSession()
+  nowMs.value = Date.now()
+}
+
 function startRest() {
   if (!running.value || paused.value) return
   const secs = buff.settings?.restTimerDefaultSeconds ?? 90
@@ -142,10 +151,6 @@ function continueWork() {
       <DotMatrixClock :value="display" :pitch="5" :radius="1.4" />
     </div>
 
-    <div v-if="inOutLabel" class="inout muted">
-      In / out · {{ inOutLabel }}
-    </div>
-
     <div class="row actions">
       <template v-if="!running">
         <button type="button" class="accent start" @click="start">
@@ -156,7 +161,7 @@ function continueWork() {
         <button type="button" class="accent" @click="continueWork">
           Continue
         </button>
-        <button type="button" class="ghost log" @click="navigateTo('/session')">
+        <button type="button" class="ghost log" @click="goSession">
           Log
         </button>
       </template>
@@ -164,7 +169,10 @@ function continueWork() {
         <button type="button" class="accent" @click="resume">
           Resume
         </button>
-        <button type="button" class="ghost log" @click="navigateTo('/session')">
+        <button type="button" class="ghost clear" @click="clearSession">
+          Clear
+        </button>
+        <button type="button" class="ghost log" @click="goSession">
           Log
         </button>
       </template>
@@ -180,7 +188,7 @@ function continueWork() {
         >
           Rest
         </button>
-        <button type="button" class="ghost log" @click="navigateTo('/session')">
+        <button type="button" class="ghost log" @click="goSession">
           Log
         </button>
       </template>
@@ -220,12 +228,6 @@ function continueWork() {
 .session-timer:not(.running) .clock,
 .session-timer.paused .clock {
   color: var(--muted);
-}
-.inout {
-  text-align: center;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  margin-bottom: 10px;
 }
 .actions {
   gap: 8px;

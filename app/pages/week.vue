@@ -6,7 +6,7 @@ import { filterSlotsForProgramme, getProgramme } from '../../shared/programmes'
 
 const buff = useBuffStore()
 const guideExercise = ref<string | null>(null)
-const showDetails = ref(false)
+const showDetails = computed(() => !!buff.settings?.showDetails)
 const currentWeek = weekStartMonday()
 const isCurrent = computed(() => buff.selectedWeekStart === currentWeek)
 const days = computed(() => weekDayKeys(buff.selectedWeekStart))
@@ -191,20 +191,6 @@ const openGuide = computed(() => {
     </div>
 
     <div class="section-title">Slots</div>
-    <div class="row between details-row">
-      <span class="label">Details</span>
-      <button
-        type="button"
-        class="enable-toggle"
-        :class="{ on: showDetails }"
-        role="switch"
-        :aria-checked="showDetails"
-        aria-label="Show exercise details"
-        @click="showDetails = !showDetails"
-      >
-        <span class="enable-knob" aria-hidden="true" />
-      </button>
-    </div>
     <div class="programme-heading" :style="{ '--prog': activeProgramme.color }">
       {{ activeProgramme.name }}
       <span class="muted">· {{ activeProgramme.focus }}</span>
@@ -311,11 +297,6 @@ const openGuide = computed(() => {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.details-row {
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
 .slot-row {
   gap: 16px;
 }
@@ -325,51 +306,5 @@ const openGuide = computed(() => {
 }
 .weight-readout {
   color: var(--text);
-}
-.enable-toggle {
-  --toggle: var(--accent);
-  position: relative;
-  width: 34px;
-  height: 16px;
-  min-width: 34px;
-  min-height: 16px;
-  padding: 0;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 32px;
-  background: var(--panel-2);
-  transition:
-    background-color 280ms cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 280ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-.enable-toggle.on {
-  background: var(--toggle-on);
-}
-.enable-knob {
-  position: absolute;
-  top: 2px;
-  left: 1px;
-  width: 15px;
-  height: 12px;
-  background: var(--toggle-knob);
-  border-radius: 31px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  transition: transform 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
-  will-change: transform;
-}
-.enable-toggle.on .enable-knob {
-  transform: translateX(17px);
-}
-.enable-toggle:active .enable-knob {
-  width: 17px;
-}
-.enable-toggle.on:active .enable-knob {
-  transform: translateX(15px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .enable-toggle,
-  .enable-knob {
-    transition: none;
-  }
 }
 </style>

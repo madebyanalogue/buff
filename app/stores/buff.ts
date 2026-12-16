@@ -132,6 +132,7 @@ export const useBuffStore = defineStore('buff', {
         ? {
             ...settingsRaw,
             boostedEnabled: settingsRaw.boostedEnabled ?? false,
+            showDetails: settingsRaw.showDetails ?? false,
             onboardingComplete: settingsRaw.onboardingComplete ?? true,
             theme: (settingsRaw.theme === 'light' ? 'light' : 'dark') as ThemeMode,
           }
@@ -139,7 +140,11 @@ export const useBuffStore = defineStore('buff', {
       if (
         settings
         && settingsRaw
-        && (!('boostedEnabled' in settingsRaw) || !('theme' in settingsRaw))
+        && (
+          !('boostedEnabled' in settingsRaw)
+          || !('showDetails' in settingsRaw)
+          || !('theme' in settingsRaw)
+        )
       ) {
         await db.settings.put(settings)
       }
@@ -258,6 +263,15 @@ export const useBuffStore = defineStore('buff', {
       s.status = 'finished'
       s.endedAt = isoNow()
       await getDb().sessions.put(s)
+      this.activeSessionId = null
+    },
+
+    /** Drop the active session without saving gym time (timer reset). */
+    async discardSession() {
+      const s = this.activeSession
+      if (!s) return
+      await getDb().sessions.delete(s.id)
+      this.sessions = this.sessions.filter((x) => x.id !== s.id)
       this.activeSessionId = null
     },
 
@@ -690,6 +704,7 @@ export const useBuffStore = defineStore('buff', {
           await db.settings.put({
             ...payload.settings,
             boostedEnabled: payload.settings.boostedEnabled ?? false,
+            showDetails: payload.settings.showDetails ?? false,
             onboardingComplete: payload.settings.onboardingComplete ?? true,
             theme: payload.settings.theme === 'light' ? 'light' : 'dark',
           })

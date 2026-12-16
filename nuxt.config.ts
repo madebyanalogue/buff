@@ -5,6 +5,16 @@ export default defineNuxtConfig({
   ssr: false,
   css: ['~/assets/css/main.css'],
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
+  /**
+   * Hash history keeps the document path at `/` during in-app navigation.
+   * iOS standalone PWAs show Safari chrome when the path changes; hash routes
+   * stay inside the installed scope without a full document load.
+   */
+  router: {
+    options: {
+      hashMode: true,
+    },
+  },
   app: {
     head: {
       title: 'BUFF',
@@ -12,10 +22,14 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'theme-color', content: '#101110' },
         { name: 'description', content: 'Offline-first personal gym instrument' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-title', content: 'BUFF' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
       ],
       link: [
+        // Must be in static HTML so iOS Add to Home Screen reads the web manifest.
+        { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', type: 'image/png', href: '/favicon.png' },
         { rel: 'apple-touch-icon', href: '/icons/icon-192.png' },
         { rel: 'preload', as: 'font', type: 'font/woff2', href: '/fonts/ibm-plex-mono-400.woff2', crossorigin: 'anonymous' },
@@ -36,6 +50,7 @@ export default defineNuxtConfig({
   pwa: {
     registerType: 'prompt',
     manifest: {
+      id: '/',
       name: 'BUFF',
       short_name: 'BUFF',
       description: 'Personal gym training instrument',
@@ -43,6 +58,7 @@ export default defineNuxtConfig({
       background_color: '#101110',
       display: 'standalone',
       orientation: 'portrait',
+      scope: '/',
       start_url: '/',
       icons: [
         { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

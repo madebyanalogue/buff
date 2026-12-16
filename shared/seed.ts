@@ -112,6 +112,7 @@ export function buildSeed(preset: 'reduced' | 'full' = 'reduced'): {
     onboardingPreset: preset,
     onboardingComplete: true,
     boostedEnabled: false,
+    showDetails: false,
     theme: 'dark',
     restTimerDefaultSeconds: 90,
   }

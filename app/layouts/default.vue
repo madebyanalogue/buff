@@ -3,6 +3,7 @@ import { applyTheme } from '../../shared/types'
 
 const buff = useBuffStore()
 const theme = computed(() => buff.settings?.theme ?? 'dark')
+const showDetails = computed(() => !!buff.settings?.showDetails)
 
 useHead(() => ({
   htmlAttrs: {
@@ -20,31 +21,64 @@ watch(theme, (next) => {
 onMounted(() => {
   buff.init()
 })
+
+async function toggleDetails() {
+  await buff.updateSettings({ showDetails: !showDetails.value })
+}
 </script>
 
 <template>
   <div class="app-shell">
-    <PwaUpdatePrompt />
     <header class="top">
       <div class="brand">Buff</div>
-      <NuxtLink to="/settings" class="settings-link label" aria-label="Settings">Settings</NuxtLink>
+      <div class="top-actions">
+        <button
+          type="button"
+          class="details-toggle"
+          :class="{ on: showDetails }"
+          role="switch"
+          :aria-checked="showDetails"
+          aria-label="Show exercise details"
+          @click="toggleDetails"
+        >
+          <DotMatrixIcon
+            :name="showDetails ? 'lamp' : 'lampOff'"
+            :active="showDetails"
+            :size="22"
+            label=""
+          />
+        </button>
+        <NuxtLink to="/settings" class="settings-link label" aria-label="Settings">Settings</NuxtLink>
+      </div>
     </header>
-    <main v-if="buff.ready">
+    <PwaUpdatePrompt />
+    <main v-if="buff.ready" class="main">
       <slot />
     </main>
-    <main v-else class="muted">Loading…</main>
+    <main v-else class="main muted">Loading…</main>
     <BottomNav />
   </div>
 </template>
 
 <style scoped>
 .top {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, var(--shell));
+  z-index: 40;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  padding: 8px 0 4px;
+  gap: 12px;
+  padding:
+    calc(8px + env(safe-area-inset-top, 0px))
+    12px
+    8px;
   border-bottom: 1px solid var(--rule);
-  margin-bottom: 8px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px);
 }
 .brand {
   font-family: var(--font-brand);
@@ -54,7 +88,32 @@ onMounted(() => {
   letter-spacing: 0.02em;
   color: var(--accent);
 }
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.details-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch);
+  height: var(--touch);
+  min-width: var(--touch);
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.details-toggle.on {
+  color: var(--accent);
+}
 .settings-link {
   color: var(--muted);
+  padding: 8px 4px;
+}
+.main {
+  padding-top: 8px;
 }
 </style>

@@ -151,7 +151,7 @@ async function toggleLightMode() {
 .enable-knob {
   position: absolute;
   top: 2px;
-  left: 1px;
+  left: 2px;
   width: 15px;
   height: 12px;
   background: var(--toggle-knob);
@@ -161,7 +161,7 @@ async function toggleLightMode() {
   will-change: transform;
 }
 .enable-toggle.on .enable-knob {
-  transform: translateX(17px);
+  transform: translateX(15px);
 }
 @media (prefers-reduced-motion: reduce) {
   .enable-toggle,
