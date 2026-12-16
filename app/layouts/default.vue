@@ -100,16 +100,18 @@ async function toggleDetails() {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-right: -4px;
 }
 .header-icon {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: var(--touch);
-  height: var(--touch);
-  min-width: var(--touch);
-  min-height: var(--touch);
+  justify-content: flex-end;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
   border: 0;
   background: transparent;

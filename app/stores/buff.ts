@@ -20,7 +20,16 @@ import {
   toLocalDateKey,
   weekStartMonday,
 } from '../../shared/dates'
-import { DEFAULT_PROGRAMME_ID, applyProgrammeToPlan, getProgramme } from '../../shared/programmes'
+import {
+  CATEGORY_COLOR,
+} from '../../shared/categories'
+import {
+  DEFAULT_PROGRAMME_ID,
+  applyProgrammeToPlan,
+  getProgramme,
+  listProgrammes,
+  slotTargetsFromExercises,
+} from '../../shared/programmes'
 import {
   BOOSTED_WEEK,
   applyTheme,
@@ -32,6 +41,7 @@ import {
   type Difficulty,
   type Exercise,
   type ExerciseGuide,
+  type Programme,
   type ProgressTrack,
   type Session,
   type SetLog,
@@ -41,6 +51,15 @@ import {
   type WeekPlan,
   type WeekProgress,
 } from '../../shared/types'
+
+const PROGRAMME_COLORS = [
+  CATEGORY_COLOR.strength,
+  CATEGORY_COLOR.mobility,
+  CATEGORY_COLOR.core,
+  CATEGORY_COLOR.cardio,
+  CATEGORY_COLOR.carry,
+  CATEGORY_COLOR.balance,
+]
 
 export const useBuffStore = defineStore('buff', {
   state: () => ({
@@ -53,6 +72,7 @@ export const useBuffStore = defineStore('buff', {
     setLogs: [] as SetLog[],
     activityLogs: [] as ActivityLog[],
     settings: null as Settings | null,
+    customProgrammes: [] as Programme[],
     activeSessionId: null as string | null,
     undoStack: [] as string[],
     selectedWeekStart: weekStartMonday(),
@@ -97,6 +117,12 @@ export const useBuffStore = defineStore('buff', {
         ?? state.weekPlan?.systemId
         ?? DEFAULT_PROGRAMME_ID
     },
+    allProgrammes(state): Programme[] {
+      return listProgrammes(state.customProgrammes)
+    },
+    activeProgramme(): Programme {
+      return getProgramme(this.activeProgrammeId, this.customProgrammes)
+    },
   },
 
   actions: {
@@ -117,7 +143,7 @@ export const useBuffStore = defineStore('buff', {
       const db = getDb()
       const weekStart = this.selectedWeekStart
       await ensureCurrentWeekPlan()
-      const [exercises, guides, slots, weekPlan, sessions, setLogs, activityLogs, settingsRaw] =
+      const [exercises, guides, slots, weekPlan, sessions, setLogs, activityLogs, settingsRaw, programmes] =
         await Promise.all([
           db.exercises.toArray(),
           db.guides.toArray(),
@@ -127,6 +153,7 @@ export const useBuffStore = defineStore('buff', {
           db.setLogs.toArray(),
           db.activityLogs.toArray(),
           db.settings.get('settings'),
+          db.programmes.toArray(),
         ])
       const settings = settingsRaw
         ? {
@@ -157,6 +184,7 @@ export const useBuffStore = defineStore('buff', {
       this.setLogs = setLogs.map((l) => ({ ...l, track: logTrack(l) }))
       this.activityLogs = activityLogs.map((a) => ({ ...a, track: logTrack(a) }))
       this.settings = settings ?? null
+      this.customProgrammes = programmes.filter((p) => p.custom)
     },
 
     async selectWeek(weekStartLocal: string) {
@@ -415,7 +443,7 @@ export const useBuffStore = defineStore('buff', {
     async setWeekProgramme(programmeId: string) {
       if (!this.weekPlan) return
       if (this.selectedWeekStart !== weekStartMonday()) return
-      const programme = getProgramme(programmeId)
+      const programme = getProgramme(programmeId, this.customProgrammes)
       this.weekPlan = applyProgrammeToPlan(this.weekPlan, programme, this.slots)
       await getDb().weekPlans.put(this.weekPlan)
       for (const slot of this.slots) {
@@ -424,6 +452,69 @@ export const useBuffStore = defineStore('buff', {
           slot.targetSets = target
           await getDb().slots.put(slot)
         }
+      }
+    },
+
+    resolveProgramme(programmeId: string | null | undefined): Programme {
+      return getProgramme(programmeId, this.customProgrammes)
+    },
+
+    async createProgramme(input: {
+      name: string
+      focus: string
+      description: string
+      exerciseIds: string[]
+      cardioMinutes?: number
+      mobilityDays?: number
+      strengthDays?: number
+    }): Promise<Programme> {
+      const order = 100 + this.customProgrammes.length
+      const color = PROGRAMME_COLORS[this.customProgrammes.length % PROGRAMME_COLORS.length]!
+      const programme: Programme = {
+        id: `prog-custom-${uuid()}`,
+        name: input.name.trim() || 'Custom programme',
+        focus: input.focus.trim() || 'Custom',
+        description: input.description.trim() || 'Your programme.',
+        color,
+        order,
+        exerciseIds: [...input.exerciseIds],
+        slotTargets: slotTargetsFromExercises(input.exerciseIds, this.exercises, this.slots, 2),
+        cardioMinutes: input.cardioMinutes ?? 60,
+        mobilityDays: input.mobilityDays ?? 5,
+        strengthDays: input.strengthDays ?? 2,
+        custom: true,
+      }
+      await getDb().programmes.put(programme)
+      this.customProgrammes = [...this.customProgrammes, programme]
+      return programme
+    },
+
+    async updateProgramme(id: string, patch: Partial<Programme>) {
+      const existing = this.customProgrammes.find((p) => p.id === id)
+      if (!existing) return
+      const next: Programme = {
+        ...existing,
+        ...patch,
+        id: existing.id,
+        custom: true,
+      }
+      if (patch.exerciseIds) {
+        next.slotTargets = slotTargetsFromExercises(patch.exerciseIds, this.exercises, this.slots, 2)
+      }
+      await getDb().programmes.put(next)
+      this.customProgrammes = this.customProgrammes.map((p) => (p.id === id ? next : p))
+      if (this.activeProgrammeId === id) {
+        await this.setWeekProgramme(id)
+      }
+    },
+
+    async deleteProgramme(id: string) {
+      const existing = this.customProgrammes.find((p) => p.id === id)
+      if (!existing) return
+      await getDb().programmes.delete(id)
+      this.customProgrammes = this.customProgrammes.filter((p) => p.id !== id)
+      if (this.activeProgrammeId === id) {
+        await this.setWeekProgramme(DEFAULT_PROGRAMME_ID)
       }
     },
 
@@ -642,7 +733,7 @@ export const useBuffStore = defineStore('buff', {
 
     async exportBackup(): Promise<BackupPayload> {
       const db = getDb()
-      const [exercises, guides, slots, weekPlans, sessions, setLogs, activityLogs, settings] =
+      const [exercises, guides, slots, weekPlans, sessions, setLogs, activityLogs, settings, programmes] =
         await Promise.all([
           db.exercises.toArray(),
           db.guides.toArray(),
@@ -652,6 +743,7 @@ export const useBuffStore = defineStore('buff', {
           db.setLogs.toArray(),
           db.activityLogs.toArray(),
           db.settings.get('settings'),
+          db.programmes.toArray(),
         ])
       return {
         schemaVersion: settings?.schemaVersion ?? 1,
@@ -664,6 +756,7 @@ export const useBuffStore = defineStore('buff', {
         setLogs,
         activityLogs,
         settings: settings!,
+        programmes,
       }
     },
 
@@ -683,6 +776,7 @@ export const useBuffStore = defineStore('buff', {
           db.setLogs,
           db.activityLogs,
           db.settings,
+          db.programmes,
         ],
         async () => {
           await Promise.all([
@@ -693,6 +787,7 @@ export const useBuffStore = defineStore('buff', {
             db.sessions.clear(),
             db.setLogs.clear(),
             db.activityLogs.clear(),
+            db.programmes.clear(),
           ])
           await db.exercises.bulkPut(payload.exercises)
           await db.guides.bulkPut(payload.guides)
@@ -701,6 +796,9 @@ export const useBuffStore = defineStore('buff', {
           await db.sessions.bulkPut(payload.sessions)
           await db.setLogs.bulkPut(payload.setLogs)
           await db.activityLogs.bulkPut(payload.activityLogs)
+          if (payload.programmes?.length) {
+            await db.programmes.bulkPut(payload.programmes.filter((p) => p.custom))
+          }
           await db.settings.put({
             ...payload.settings,
             boostedEnabled: payload.settings.boostedEnabled ?? false,

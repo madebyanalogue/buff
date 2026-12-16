@@ -200,8 +200,18 @@ export const PROGRAMME_BY_ID: Record<string, Programme> = Object.fromEntries(
   PROGRAMMES.map((p) => [p.id, p]),
 )
 
-export function getProgramme(id: string | null | undefined): Programme {
-  return PROGRAMME_BY_ID[id ?? ''] ?? PROGRAMME_BY_ID[DEFAULT_PROGRAMME_ID]!
+export function listProgrammes(custom: Programme[] = []): Programme[] {
+  return [...PROGRAMMES, ...custom].sort((a, b) => a.order - b.order)
+}
+
+export function getProgramme(id: string | null | undefined, custom: Programme[] = []): Programme {
+  if (id) {
+    const fromCustom = custom.find((p) => p.id === id)
+    if (fromCustom) return fromCustom
+    const builtIn = PROGRAMME_BY_ID[id]
+    if (builtIn) return builtIn
+  }
+  return PROGRAMME_BY_ID[DEFAULT_PROGRAMME_ID]!
 }
 
 export function exerciseInProgramme(exercise: Exercise, programme: Programme): boolean {
@@ -211,16 +221,46 @@ export function exerciseInProgramme(exercise: Exercise, programme: Programme): b
 export function filterExercisesForProgramme(
   exercises: Exercise[],
   programmeId: string | null | undefined,
+  custom: Programme[] = [],
 ): Exercise[] {
-  const programme = getProgramme(programmeId)
+  const programme = getProgramme(programmeId, custom)
   const set = new Set(programme.exerciseIds)
   return exercises.filter((e) => set.has(e.id))
 }
 
 /** Slots that have a positive target in this programme. */
-export function filterSlotsForProgramme(slots: Slot[], programmeId: string | null | undefined): Slot[] {
-  const programme = getProgramme(programmeId)
+export function filterSlotsForProgramme(
+  slots: Slot[],
+  programmeId: string | null | undefined,
+  custom: Programme[] = [],
+): Slot[] {
+  const programme = getProgramme(programmeId, custom)
   return slots.filter((s) => (programme.slotTargets[s.id] ?? 0) > 0)
+}
+
+/** Build slot targets from selected exercises (uses each exercise’s slot). */
+export function slotTargetsFromExercises(
+  exerciseIds: string[],
+  exercises: Exercise[],
+  slots: Slot[],
+  setsPerSlot = 2,
+): Record<string, number> {
+  const byId = Object.fromEntries(exercises.map((e) => [e.id, e]))
+  const out: Record<string, number> = {}
+  for (const slot of slots) out[slot.id] = 0
+  for (const id of exerciseIds) {
+    const slotId = byId[id]?.slotId
+    if (!slotId || !(slotId in out)) continue
+    out[slotId] = (out[slotId] ?? 0) + setsPerSlot
+  }
+  return out
+}
+
+export function programmeShortLabel(name: string) {
+  const match = name.match(/\b([A-Z])\b/i)
+  if (match?.[1]) return match[1].toUpperCase()
+  const letter = name.replace(/^programme\s+/i, '').trim().charAt(0)
+  return letter ? letter.toUpperCase() : '?'
 }
 
 /** Build week slot targets from a programme (slots not listed → 0). */
@@ -244,6 +284,6 @@ export function applyProgrammeToPlan(plan: WeekPlan, programme: Programme, slots
   }
 }
 
-export function programmeAccent(programmeId: string | null | undefined): string {
-  return getProgramme(programmeId).color
+export function programmeAccent(programmeId: string | null | undefined, custom: Programme[] = []): string {
+  return getProgramme(programmeId, custom).color
 }

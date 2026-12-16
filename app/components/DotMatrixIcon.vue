@@ -1,5 +1,5 @@
 <script setup lang="ts">
-export type DotPattern = 'lift' | 'cardio' | 'mobility' | 'check' | 'timer' | 'progress' | 'today' | 'week' | 'session' | 'library' | 'history' | 'lamp' | 'lampOff' | 'block' | 'search' | 'settings' | 'info' | 'infoOn'
+export type DotPattern = 'lift' | 'cardio' | 'mobility' | 'check' | 'timer' | 'progress' | 'today' | 'week' | 'session' | 'library' | 'history' | 'programmes' | 'lamp' | 'lampOff' | 'block' | 'search' | 'settings' | 'info' | 'infoOn'
 
 const props = withDefaults(defineProps<{
   name: DotPattern
@@ -79,14 +79,15 @@ const PATTERNS: Record<DotPattern, number[]> = {
     1,0,0,0,0,0,1,
     0,1,1,1,1,1,0,
   ],
+  /** Calendar */
   week: [
-    1,0,1,0,1,0,1,
-    1,0,1,0,1,0,1,
-    1,0,1,0,1,0,1,
-    0,0,0,0,0,0,0,
+    0,1,0,0,0,1,0,
     1,1,1,1,1,1,1,
-    0,0,0,0,0,0,0,
+    1,0,0,0,0,0,1,
     1,0,1,0,1,0,1,
+    1,0,1,0,1,0,1,
+    1,0,0,0,0,0,1,
+    1,1,1,1,1,1,1,
   ],
   session: [
     0,0,0,1,0,0,0,
@@ -105,6 +106,16 @@ const PATTERNS: Record<DotPattern, number[]> = {
     1,0,1,1,1,0,1,
     1,0,0,0,0,0,1,
     1,1,1,1,1,1,1,
+  ],
+  /** Four programme tiles */
+  programmes: [
+    1,1,1,0,1,1,1,
+    1,0,1,0,1,0,1,
+    1,1,1,0,1,1,1,
+    0,0,0,0,0,0,0,
+    1,1,1,0,1,1,1,
+    1,0,1,0,1,0,1,
+    1,1,1,0,1,1,1,
   ],
   history: [
     0,0,1,1,1,0,0,
@@ -155,37 +166,38 @@ const PATTERNS: Record<DotPattern, number[]> = {
     0,0,0,0,0,1,0,
     0,0,0,0,0,0,0,
   ],
-  /** Bar chart / settings */
+  /** Bar chart — five bars, vertically centred */
   settings: [
     0,0,0,0,0,0,0,
-    0,0,0,0,0,1,0,
-    0,0,0,1,0,1,0,
-    0,1,0,1,0,1,0,
-    0,1,0,1,0,1,0,
-    0,1,0,1,0,1,0,
-    0,1,0,1,0,1,0,
+    0,0,0,0,0,0,1,
+    0,0,0,0,0,1,1,
+    0,0,0,0,1,1,1,
+    0,0,0,1,1,1,1,
+    0,0,1,1,1,1,1,
+    0,0,0,0,0,0,0,
   ],
-  /** Square outline (details off) */
+  /** Square outline — vertically centred */
   info: [
-    1,1,1,1,1,1,1,
-    1,0,0,0,0,0,1,
-    1,0,0,0,0,0,1,
-    1,0,0,0,0,0,1,
-    1,0,0,0,0,0,1,
-    1,0,0,0,0,0,1,
-    1,1,1,1,1,1,1,
+    0,0,0,0,0,0,0,
+    0,0,1,1,1,1,1,
+    0,0,1,0,0,0,1,
+    0,0,1,0,0,0,1,
+    0,0,1,0,0,0,1,
+    0,0,1,1,1,1,1,
+    0,0,0,0,0,0,0,
   ],
-  /** Square with center dot (details on) */
+  /** Square + center — vertically centred */
   infoOn: [
-    1,1,1,1,1,1,1,
-    1,0,0,0,0,0,1,
-    1,0,0,0,0,0,1,
-    1,0,0,1,0,0,1,
-    1,0,0,0,0,0,1,
-    1,0,0,0,0,0,1,
-    1,1,1,1,1,1,1,
+    0,0,0,0,0,0,0,
+    0,0,1,1,1,1,1,
+    0,0,1,0,0,0,1,
+    0,0,1,0,1,0,1,
+    0,0,1,0,0,0,1,
+    0,0,1,1,1,1,1,
+    0,0,0,0,0,0,0,
   ],
 }
+
 
 const cells = computed(() => PATTERNS[props.name])
 const gap = 1.5

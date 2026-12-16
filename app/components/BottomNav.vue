@@ -4,8 +4,8 @@ const route = useRoute()
 const items = [
   { to: '/', name: 'today' as const, label: 'Today' },
   { to: '/week', name: 'week' as const, label: 'Week' },
-  { to: '/session', name: 'session' as const, label: 'Session' },
   { to: '/library', name: 'library' as const, label: 'Library' },
+  { to: '/programmes', name: 'programmes' as const, label: 'Programmes' },
   { to: '/history', name: 'history' as const, label: 'History' },
 ]
 

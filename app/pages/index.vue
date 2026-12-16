@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { CATEGORY_COLOR, CATEGORY_LABEL, CATEGORY_ORDER } from '../../shared/categories'
-import { formatDisplayDate, toLocalDateKey, weekNumber } from '../../shared/dates'
-import { filterSlotsForProgramme, getProgramme } from '../../shared/programmes'
+import { filterSlotsForProgramme } from '../../shared/programmes'
 import type { ProgressTrack, Slot } from '../../shared/types'
 
 const buff = useBuffStore()
-const today = toLocalDateKey()
 const guideExercise = ref<string | null>(null)
 
 const progress = computed(() => buff.weekProgress)
 const boostedProgress = computed(() => buff.boostedWeekProgress)
 const boosted = computed(() => !!buff.settings?.boostedEnabled)
 const showDetails = computed(() => !!buff.settings?.showDetails)
-const activeProgramme = computed(() => getProgramme(buff.activeProgrammeId))
+const activeProgramme = computed(() => buff.activeProgramme)
 
 function groupSlotsForTrack(track: ProgressTrack) {
   const week = track === 'boosted' ? boostedProgress.value : progress.value
   if (!week) return []
-  const programmeSlots = filterSlotsForProgramme(buff.slots, buff.activeProgrammeId)
+  const programmeSlots = filterSlotsForProgramme(
+    buff.slots,
+    buff.activeProgrammeId,
+    buff.customProgrammes,
+  )
   const items = programmeSlots
     .map((slot: Slot) => {
       const sp = week.slots.find((s) => s.slotId === slot.id)
@@ -87,7 +89,6 @@ function programmeLetter(name: string) {
 
 <template>
   <div class="today-page">
-    <div class="label">Week {{ weekNumber(buff.selectedWeekStart) }} · {{ formatDisplayDate(today) }}</div>
     <div class="row between title-row">
       <h1 class="page-title">Today</h1>
       <span

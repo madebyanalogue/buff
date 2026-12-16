@@ -7,9 +7,8 @@ import {
   groupExercises,
 } from '../../shared/categories'
 import {
-  PROGRAMMES,
   filterExercisesForProgramme,
-  getProgramme,
+  programmeShortLabel,
 } from '../../shared/programmes'
 import type { SlotCategory } from '../../shared/types'
 
@@ -25,9 +24,10 @@ const typeFilter = ref<TypeFilter>('all')
 const openId = ref<string | null>(null)
 
 const slotById = computed(() => Object.fromEntries(buff.slots.map((s) => [s.id, s])))
+const programmes = computed(() => buff.allProgrammes)
 
 const browsingProgramme = computed(() =>
-  programmeFilter.value === 'all' ? null : getProgramme(programmeFilter.value),
+  programmeFilter.value === 'all' ? null : buff.resolveProgramme(programmeFilter.value),
 )
 
 const filtered = computed(() => {
@@ -35,7 +35,7 @@ const filtered = computed(() => {
   let list = buff.exercises
 
   if (programmeFilter.value !== 'all') {
-    list = filterExercisesForProgramme(list, programmeFilter.value)
+    list = filterExercisesForProgramme(list, programmeFilter.value, buff.customProgrammes)
   }
 
   if (typeFilter.value !== 'all') {
@@ -81,11 +81,6 @@ const openSheet = computed(() => {
   const guide = exercise ? buff.guideMap[exercise.guideId] ?? null : null
   return { exercise, guide }
 })
-
-function programmeShortLabel(name: string) {
-  const match = name.match(/\b([A-D])\b/i)
-  return match?.[1]?.toUpperCase() ?? name
-}
 
 async function toggleEnabled(exId: string, event: Event) {
   event.stopPropagation()
@@ -151,7 +146,7 @@ function onSearchKeydown(event: KeyboardEvent) {
         All
       </button>
       <button
-        v-for="prog in PROGRAMMES"
+        v-for="prog in programmes"
         :key="prog.id"
         type="button"
         class="mode-btn"

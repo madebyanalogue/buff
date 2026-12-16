@@ -17,14 +17,14 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      title: 'BUFF',
+      title: 'Buff',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'theme-color', content: '#101110' },
         { name: 'description', content: 'Offline-first personal gym instrument' },
         { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
-        { name: 'apple-mobile-web-app-title', content: 'BUFF' },
+        { name: 'apple-mobile-web-app-title', content: 'Buff' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
       ],
       link: [

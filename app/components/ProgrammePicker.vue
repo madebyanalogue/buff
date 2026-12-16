@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { PROGRAMMES, getProgramme } from '../../shared/programmes'
-
 const props = withDefaults(defineProps<{
   modelValue: string
   disabled?: boolean
@@ -14,7 +12,9 @@ const emit = defineEmits<{
   'update:modelValue': [id: string]
 }>()
 
-const selected = computed(() => getProgramme(props.modelValue))
+const buff = useBuffStore()
+const programmes = computed(() => buff.allProgrammes)
+const selected = computed(() => buff.resolveProgramme(props.modelValue))
 
 function select(id: string) {
   if (props.disabled || id === props.modelValue) return
@@ -35,7 +35,7 @@ function select(id: string) {
       aria-label="Weekly programme"
     >
       <button
-        v-for="prog in PROGRAMMES"
+        v-for="prog in programmes"
         :key="prog.id"
         type="button"
         class="programme-chip"

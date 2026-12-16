@@ -2,7 +2,7 @@
 import { CATEGORY_COLOR, CATEGORY_LABEL, groupSlotProgress } from '../../shared/categories'
 import { addDays, weekDayKeys, weekStartMonday } from '../../shared/dates'
 import { gymInOutLabelOnDay, gymMinutesOnDay } from '../../shared/sessionTime'
-import { filterSlotsForProgramme, getProgramme } from '../../shared/programmes'
+import { filterSlotsForProgramme } from '../../shared/programmes'
 
 const buff = useBuffStore()
 const guideExercise = ref<string | null>(null)
@@ -14,10 +14,10 @@ const nowMs = ref(Date.now())
 let gymTick: ReturnType<typeof setInterval> | null = null
 
 const progress = computed(() => buff.weekProgress)
-const activeProgramme = computed(() => getProgramme(buff.activeProgrammeId))
+const activeProgramme = computed(() => buff.activeProgramme)
 const groupedSlots = computed(() =>
   groupSlotProgress(
-    filterSlotsForProgramme(buff.slots, buff.activeProgrammeId),
+    filterSlotsForProgramme(buff.slots, buff.activeProgrammeId, buff.customProgrammes),
     progress.value?.slots ?? [],
   ),
 )

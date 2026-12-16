@@ -72,6 +72,8 @@ export interface Programme {
   cardioMinutes?: number
   mobilityDays?: number
   strengthDays?: number
+  /** User-created programmes stored in Dexie. */
+  custom?: boolean
 }
 
 export interface WeekPlan {
@@ -188,6 +190,7 @@ export interface BackupPayload {
   setLogs: SetLog[]
   activityLogs: ActivityLog[]
   settings: Settings
+  programmes?: Programme[]
 }
 
 export interface SlotProgress {

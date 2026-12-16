@@ -3,6 +3,7 @@ import type {
   ActivityLog,
   Exercise,
   ExerciseGuide,
+  Programme,
   Session,
   SetLog,
   Settings,
@@ -24,6 +25,7 @@ export class BuffDB extends Dexie {
   setLogs!: Table<SetLog, string>
   activityLogs!: Table<ActivityLog, string>
   settings!: Table<Settings, string>
+  programmes!: Table<Programme, string>
 
   constructor() {
     super('buff')
@@ -36,6 +38,9 @@ export class BuffDB extends Dexie {
       setLogs: 'id, sessionId, exerciseId, slotId, localDate, deleted',
       activityLogs: 'id, type, localDate',
       settings: 'id',
+    })
+    this.version(2).stores({
+      programmes: 'id, order',
     })
   }
 }
