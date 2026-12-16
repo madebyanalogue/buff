@@ -31,6 +31,9 @@ export interface ExerciseGuide {
   sources: GuideSource[]
 }
 
+/** Library tier — extended defaults off until the global setting is enabled. */
+export type ExerciseTier = 'standard' | 'extended'
+
 export interface Exercise {
   id: string
   name: string
@@ -42,11 +45,54 @@ export interface Exercise {
   currentWeightKg: number | null
   weightStepKg: number
   weightMode: WeightMode
+  /** Effective enabled flag (derived from override + tier + settings). */
   enabled: boolean
+  /**
+   * Explicit user preference. `null`/`undefined` = follow tier defaults
+   * (standard on; extended follows extendedLibrary setting).
+   */
+  enabledOverride?: boolean | null
+  /** Standard vs extended catalogue membership. */
+  tier?: ExerciseTier
   notes: string
   guideId: string
   unilateral: boolean
   movement: 'lift' | 'cardio' | 'mobility' | 'balance' | 'core'
+}
+
+/** Stable training requirement inside a programme template. */
+export interface ProgrammeRequirement {
+  id: string
+  slotId: string
+  preferredExerciseId: string
+  sets: number
+  alternativeExerciseIds: string[]
+}
+
+export interface ResolvedAllocation {
+  requirementId: string
+  exerciseId: string
+  targetSets: number
+  completedSets: number
+  remainingSets: number
+  unmet: boolean
+}
+
+export interface ProgrammeUpdateSummary {
+  replaced: {
+    requirementId: string
+    fromExerciseId: string
+    toExerciseId: string
+    sets: number
+  }[]
+  missing: {
+    requirementId: string
+    preferredExerciseId: string
+    sets: number
+    slotId: string
+  }[]
+  coverageMaintained: boolean
+  at: string
 }
 
 export interface Slot {
@@ -61,6 +107,8 @@ export interface Slot {
 /** Curated subset of the library for a focus week (resistance, flexibility, …). */
 export interface Programme {
   id: string
+  /** Hardware-style code e.g. P01 — optional on custom programmes. */
+  code?: string
   name: string
   focus: string
   description: string
@@ -69,6 +117,8 @@ export interface Programme {
   exerciseIds: string[]
   /** Weekly set targets while this programme is active; missing slots → 0. */
   slotTargets: Record<string, number>
+  /** Adaptive template — preferred exercises + ranked alternatives per dose. */
+  requirements?: ProgrammeRequirement[]
   cardioMinutes?: number
   mobilityDays?: number
   strengthDays?: number
@@ -91,6 +141,10 @@ export interface WeekPlan {
   programmeId?: string
   /** @deprecated Prefer programmeId — kept for older local data. */
   systemId?: string
+  /** Resolved requirement → exercise allocations for the current week. */
+  requirementAllocations?: Record<string, ResolvedAllocation>
+  /** Last adaptive rebalance summary (UI banner). */
+  lastProgrammeUpdate?: ProgrammeUpdateSummary | null
 }
 
 export interface Block {
@@ -131,6 +185,8 @@ export interface SetLog {
   deleted: boolean
   /** Defaults to standard when missing (older backups). */
   track: ProgressTrack
+  /** Stable programme requirement this set satisfies (adaptive credit). */
+  requirementId?: string | null
 }
 
 export interface ActivityLog {
@@ -157,6 +213,16 @@ export interface Settings {
   showDetails: boolean
   theme: ThemeMode
   restTimerDefaultSeconds: number
+  /**
+   * When on, a new calendar week auto-advances BASE → RANGE → LOAD → FLOW.
+   * Never changes weights. Off by default.
+   */
+  programmeAutoRotate?: boolean
+  /**
+   * When on, extended-tier exercises become eligible (unless individually overridden).
+   * Default off — reduces learning barrier without adding volume.
+   */
+  extendedLibrary?: boolean
 }
 
 export function applyTheme(theme: ThemeMode) {

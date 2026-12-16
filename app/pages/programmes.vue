@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CATEGORY_COLOR, CATEGORY_LABEL } from '../../shared/categories'
-import { programmeShortLabel } from '../../shared/programmes'
+import { programmeShortLabel, programmeWeeklySets } from '../../shared/programmes'
 import type { Programme } from '../../shared/types'
 
 const buff = useBuffStore()
@@ -100,9 +100,6 @@ function backToList() {
   <div class="programmes-page">
     <template v-if="!selected && !creating">
       <h1 class="page-title">Programmes</h1>
-      <p class="muted intro">
-        Built-in weeks plus your own mixes. Open one for the full exercise list, or add a custom programme.
-      </p>
 
       <div class="stack">
         <button
@@ -116,11 +113,14 @@ function backToList() {
           <div class="row between">
             <div>
               <div class="label" :style="{ color: prog.color }">
-                {{ programmeShortLabel(prog.name) }}
+                {{ programmeShortLabel(prog) }}
                 <span v-if="prog.custom" class="custom-tag">Custom</span>
               </div>
               <div class="prog-name">{{ prog.name }}</div>
               <div class="muted prog-focus">{{ prog.focus }}</div>
+              <div class="muted prog-meta">
+                {{ prog.exerciseIds.length }} exercises · {{ programmeWeeklySets(prog) }} sets/wk
+              </div>
             </div>
             <span v-if="prog.id === buff.activeProgrammeId" class="active-pill">This week</span>
           </div>
@@ -211,7 +211,7 @@ function backToList() {
       </div>
 
       <div class="label" :style="{ color: selected.color }">
-        {{ programmeShortLabel(selected.name) }}
+        {{ programmeShortLabel(selected) }}
         <span v-if="selected.custom" class="custom-tag">Custom</span>
       </div>
       <h1 class="page-title detail-title">{{ selected.name }}</h1>
@@ -285,15 +285,16 @@ function backToList() {
 .programmes-page {
   padding-bottom: 100px;
 }
-.intro {
-  margin: 0 0 14px;
-}
 .prog-card {
   text-align: left;
   width: 100%;
 }
 .prog-name {
   font-size: 16px;
+}
+.prog-meta {
+  margin-top: 4px;
+  font-size: 12px;
 }
 .prog-focus {
   font-size: 12px;

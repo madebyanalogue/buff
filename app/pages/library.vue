@@ -14,6 +14,7 @@ import type { SlotCategory } from '../../shared/types'
 
 type ProgrammeFilter = 'all' | string
 type TypeFilter = 'all' | SlotCategory
+type StatusFilter = 'all' | 'enabled' | 'disabled' | 'standard' | 'extended'
 
 const buff = useBuffStore()
 const q = ref('')
@@ -21,6 +22,7 @@ const searchOpen = ref(false)
 const searchInput = ref<HTMLInputElement | null>(null)
 const programmeFilter = ref<ProgrammeFilter>('all')
 const typeFilter = ref<TypeFilter>('all')
+const statusFilter = ref<StatusFilter>('all')
 const openId = ref<string | null>(null)
 
 const slotById = computed(() => Object.fromEntries(buff.slots.map((s) => [s.id, s])))
@@ -48,6 +50,11 @@ const filtered = computed(() => {
     })
   }
 
+  if (statusFilter.value === 'enabled') list = list.filter((e) => e.enabled)
+  else if (statusFilter.value === 'disabled') list = list.filter((e) => !e.enabled)
+  else if (statusFilter.value === 'standard') list = list.filter((e) => (e.tier ?? 'standard') === 'standard')
+  else if (statusFilter.value === 'extended') list = list.filter((e) => e.tier === 'extended')
+
   return list.filter(
     (e) => !query || e.name.toLowerCase().includes(query) || e.equipment.toLowerCase().includes(query),
   )
@@ -62,11 +69,6 @@ const bannerTitle = computed(() => {
 })
 
 const exerciseCount = computed(() => filtered.value.filter((e) => e.enabled).length)
-
-const bannerMeta = computed(() => {
-  if (!browsingProgramme.value) return ''
-  return `${browsingProgramme.value.focus} · ${browsingProgramme.value.description}`
-})
 
 const showCategoryHeadings = computed(() => typeFilter.value === 'all')
 
@@ -156,7 +158,29 @@ function onSearchKeydown(event: KeyboardEvent) {
         :aria-label="prog.name"
         @click="programmeFilter = prog.id"
       >
-        {{ programmeShortLabel(prog.name) }}
+        {{ programmeShortLabel(prog) }}
+      </button>
+    </div>
+
+    <div class="label filter-label">Show</div>
+    <div class="filter-modes" role="tablist" aria-label="Filter by status or tier">
+      <button
+        v-for="opt in ([
+          ['all', 'All'],
+          ['enabled', 'On'],
+          ['disabled', 'Off'],
+          ['standard', 'Std'],
+          ['extended', 'Ext'],
+        ] as const)"
+        :key="opt[0]"
+        type="button"
+        class="mode-btn"
+        role="tab"
+        :aria-selected="statusFilter === opt[0]"
+        :class="{ selected: statusFilter === opt[0] }"
+        @click="statusFilter = opt[0]"
+      >
+        {{ opt[1] }}
       </button>
     </div>
 
@@ -199,7 +223,6 @@ function onSearchKeydown(event: KeyboardEvent) {
         {{ bannerTitle }}
         <span class="display title-count" aria-live="polite">{{ exerciseCount }}</span>
       </div>
-      <p v-if="bannerMeta" class="muted banner-meta">{{ bannerMeta }}</p>
     </div>
 
     <template v-for="group in grouped" :key="group.category">
@@ -219,7 +242,10 @@ function onSearchKeydown(event: KeyboardEvent) {
           :style="{ '--cat': CATEGORY_COLOR[group.category] }"
         >
           <button type="button" class="card-open" @click="openId = ex.id">
-            <div>{{ ex.name }}</div>
+            <div class="ex-name-row">
+              <span>{{ ex.name }}</span>
+              <span v-if="ex.tier === 'extended'" class="ext-tag">EXT</span>
+            </div>
             <div class="label">
               <template v-if="ex.trackingType === 'duration'">Timed</template>
               <template v-else-if="ex.repMin != null">{{ ex.repMin }}–{{ ex.repMax }} reps</template>
@@ -228,6 +254,7 @@ function onSearchKeydown(event: KeyboardEvent) {
               <template v-if="ex.weightMode === 'bodyweight'">Bodyweight</template>
               <template v-else-if="ex.currentWeightKg != null">{{ ex.currentWeightKg }} kg</template>
               <template v-else>weight unset</template>
+              <template v-if="ex.enabledOverride != null"> · override</template>
             </div>
           </button>
           <button
@@ -379,11 +406,23 @@ function onSearchKeydown(event: KeyboardEvent) {
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
-.banner-meta {
-  margin: 0;
-}
 .stack-flush {
   margin-top: 10px;
+}
+.ex-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ext-tag {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--rule);
+  padding: 1px 5px;
+  line-height: 1.4;
+  flex-shrink: 0;
 }
 .programme-banner-title {
   display: flex;

@@ -3,6 +3,7 @@ import { v4 as uuid } from 'uuid'
 import {
   ensureCurrentWeekPlan,
   ensureSeeded,
+  ensureWeekPlanAt,
   getDb,
   requestPersistentStorage,
 } from '../../shared/db'
@@ -30,6 +31,12 @@ import {
   listProgrammes,
   slotTargetsFromExercises,
 } from '../../shared/programmes'
+import {
+  applyEffectiveEnabled,
+  applyResolvedToPlan,
+  effectiveExerciseEnabled,
+  resolveProgrammeAllocations,
+} from '../../shared/adaptive'
 import {
   BOOSTED_WEEK,
   applyTheme,
@@ -136,6 +143,10 @@ export const useBuffStore = defineStore('buff', {
       }
       const active = this.sessions.find((s) => s.status === 'active' || s.status === 'paused')
       this.activeSessionId = active?.id ?? null
+      // Ensure adaptive allocations exist for the current built-in programme.
+      if (this.weekPlan && !this.weekPlan.requirementAllocations) {
+        await this.rebalanceActiveProgramme({ force: true })
+      }
       this.ready = true
     },
 
@@ -162,6 +173,8 @@ export const useBuffStore = defineStore('buff', {
             showDetails: settingsRaw.showDetails ?? false,
             onboardingComplete: settingsRaw.onboardingComplete ?? true,
             theme: (settingsRaw.theme === 'light' ? 'light' : 'dark') as ThemeMode,
+            programmeAutoRotate: settingsRaw.programmeAutoRotate ?? false,
+            extendedLibrary: settingsRaw.extendedLibrary ?? false,
           }
         : null
       if (
@@ -171,6 +184,8 @@ export const useBuffStore = defineStore('buff', {
           !('boostedEnabled' in settingsRaw)
           || !('showDetails' in settingsRaw)
           || !('theme' in settingsRaw)
+          || !('programmeAutoRotate' in settingsRaw)
+          || !('extendedLibrary' in settingsRaw)
         )
       ) {
         await db.settings.put(settings)
@@ -189,12 +204,21 @@ export const useBuffStore = defineStore('buff', {
 
     async selectWeek(weekStartLocal: string) {
       this.selectedWeekStart = weekStartLocal
+      const plan = await ensureWeekPlanAt(weekStartLocal)
+      this.weekPlan = plan
+    },
+
+    /** Existing plans for a list of week starts (null if never assigned). */
+    async plansForWeeks(weekStarts: string[]): Promise<Record<string, WeekPlan | null>> {
       const db = getDb()
-      let plan = await db.weekPlans.get(weekStartLocal)
-      if (!plan && weekStartLocal === weekStartMonday()) {
-        plan = await ensureCurrentWeekPlan()
-      }
-      if (plan) this.weekPlan = plan
+      const out: Record<string, WeekPlan | null> = {}
+      await Promise.all(
+        weekStarts.map(async (w) => {
+          const plan = await db.weekPlans.get(w)
+          out[w] = plan ? withBoostedPlanDefaults(plan, this.slots) : null
+        }),
+      )
+      return out
     },
 
     remainingForExercise(exerciseId: string): number {
@@ -292,15 +316,33 @@ export const useBuffStore = defineStore('buff', {
       s.endedAt = isoNow()
       await getDb().sessions.put(s)
       this.activeSessionId = null
+      // Apply any deferred adaptive changes now that the session is idle.
+      await this.rebalanceActiveProgramme({ force: true })
     },
 
-    /** Drop the active session without saving gym time (timer reset). */
+    /** Drop the active session without saving gym time (timer reset → 00:00). */
     async discardSession() {
       const s = this.activeSession
       if (!s) return
-      await getDb().sessions.delete(s.id)
-      this.sessions = this.sessions.filter((x) => x.id !== s.id)
+      // Clear local state first so the clock zeros immediately.
       this.activeSessionId = null
+      this.sessions = this.sessions.filter((x) => x.id !== s.id)
+      await getDb().sessions.delete(s.id)
+      await this.rebalanceActiveProgramme({ force: true })
+    },
+
+    /** Permanently remove a saved (finished) session and soft-delete its sets. */
+    async deleteSession(id: string) {
+      const s = this.sessions.find((x) => x.id === id)
+      if (!s) return
+      if (this.activeSessionId === id) this.activeSessionId = null
+      this.sessions = this.sessions.filter((x) => x.id !== id)
+      await getDb().sessions.delete(id)
+      const related = this.setLogs.filter((l) => l.sessionId === id)
+      for (const log of related) {
+        log.deleted = true
+        await getDb().setLogs.put(log)
+      }
     },
 
     async addBlock(type: BlockType, exerciseIds: string[]) {
@@ -416,8 +458,74 @@ export const useBuffStore = defineStore('buff', {
     async updateExercise(id: string, patch: Partial<Exercise>) {
       const ex = this.exercises.find((e) => e.id === id)
       if (!ex) return
+      // Individual enable toggle → explicit override (takes precedence over tier/global).
+      if ('enabled' in patch && patch.enabled != null && !('enabledOverride' in patch)) {
+        patch = { ...patch, enabledOverride: patch.enabled }
+      }
       Object.assign(ex, patch)
+      if (patch.enabledOverride !== undefined || patch.enabled !== undefined) {
+        const extended = !!this.settings?.extendedLibrary
+        ex.enabled = effectiveExerciseEnabled(ex, extended)
+      }
       await getDb().exercises.put(ex)
+      if (patch.enabledOverride !== undefined || patch.enabled !== undefined) {
+        await this.rebalanceActiveProgramme()
+      }
+    },
+
+    /** Clear an exercise's override so tier + global setting apply again. */
+    async resetExerciseOverride(id: string) {
+      const ex = this.exercises.find((e) => e.id === id)
+      if (!ex) return
+      ex.enabledOverride = null
+      ex.enabled = effectiveExerciseEnabled(ex, !!this.settings?.extendedLibrary)
+      await getDb().exercises.put(ex)
+      await this.rebalanceActiveProgramme()
+    },
+
+    /**
+     * Re-resolve current-week allocations from the programme template.
+     * Preserves completed set credit; only outstanding dose is reassigned.
+     * Skips when an active session is running (defer until idle).
+     */
+    async rebalanceActiveProgramme(opts: { force?: boolean } = {}) {
+      if (!this.weekPlan) return
+      if (this.selectedWeekStart !== weekStartMonday()) return
+      if (!opts.force && this.activeSession?.status === 'active') return
+
+      const programme = getProgramme(this.weekPlan.programmeId, this.customProgrammes)
+      if (!programme.requirements?.length) {
+        // Custom / legacy: keep slotTargets, just refresh defaults from enabled picks
+        return
+      }
+
+      const extended = !!this.settings?.extendedLibrary
+      const resolved = resolveProgrammeAllocations({
+        programme,
+        exercises: this.exercises,
+        extendedLibrary: extended,
+        setLogs: this.setLogs,
+        weekStart: this.weekPlan.weekStartLocal,
+        previous: this.weekPlan.requirementAllocations ?? null,
+      })
+
+      this.weekPlan = applyResolvedToPlan(this.weekPlan, this.slots, resolved)
+      await getDb().weekPlans.put(this.weekPlan)
+
+      for (const slot of this.slots) {
+        const target = this.weekPlan.slotTargets[slot.id] ?? 0
+        const preferred = resolved.slotDefaults[slot.id]
+        let dirty = false
+        if (slot.targetSets !== target) {
+          slot.targetSets = target
+          dirty = true
+        }
+        if (preferred && slot.defaultExerciseId !== preferred) {
+          slot.defaultExerciseId = preferred
+          dirty = true
+        }
+        if (dirty) await getDb().slots.put(slot)
+      }
     },
 
     async updateSlotTarget(slotId: string, target: number) {
@@ -440,19 +548,53 @@ export const useBuffStore = defineStore('buff', {
       await getDb().weekPlans.put(this.weekPlan)
     },
 
-    async setWeekProgramme(programmeId: string) {
-      if (!this.weekPlan) return
-      if (this.selectedWeekStart !== weekStartMonday()) return
+    async setProgrammeForWeek(weekStartLocal: string, programmeId: string) {
+      const current = weekStartMonday()
+      if (weekStartLocal < current) return null
+
+      let plan = await ensureWeekPlanAt(weekStartLocal)
       const programme = getProgramme(programmeId, this.customProgrammes)
-      this.weekPlan = applyProgrammeToPlan(this.weekPlan, programme, this.slots)
-      await getDb().weekPlans.put(this.weekPlan)
-      for (const slot of this.slots) {
-        const target = this.weekPlan.slotTargets[slot.id] ?? 0
-        if (slot.targetSets !== target) {
-          slot.targetSets = target
-          await getDb().slots.put(slot)
+      plan = applyProgrammeToPlan(plan, programme, this.slots)
+      plan.requirementAllocations = undefined
+      plan.lastProgrammeUpdate = null
+      await getDb().weekPlans.put(plan)
+
+      if (weekStartLocal === this.selectedWeekStart) {
+        this.weekPlan = plan
+      }
+
+      // Slot catalogue defaults follow the live / current week only.
+      if (weekStartLocal === current) {
+        if (programme.requirements?.length) {
+          if (weekStartLocal === this.selectedWeekStart) {
+            await this.rebalanceActiveProgramme({ force: true })
+          }
+        } else {
+          for (const slot of this.slots) {
+            const target = plan.slotTargets[slot.id] ?? 0
+            const preferred = programme.exerciseIds.find(
+              (id) => this.exerciseMap[id]?.slotId === slot.id,
+            )
+            let dirty = false
+            if (slot.targetSets !== target) {
+              slot.targetSets = target
+              dirty = true
+            }
+            if (preferred && slot.defaultExerciseId !== preferred) {
+              slot.defaultExerciseId = preferred
+              dirty = true
+            }
+            if (dirty) await getDb().slots.put(slot)
+          }
         }
       }
+
+      return plan
+    },
+
+    async setWeekProgramme(programmeId: string) {
+      if (!this.weekPlan) return
+      await this.setProgrammeForWeek(this.selectedWeekStart, programmeId)
     },
 
     resolveProgramme(programmeId: string | null | undefined): Programme {
@@ -637,6 +779,7 @@ export const useBuffStore = defineStore('buff', {
       const session = await this.ensureQuickLogSession()
       const blockId = session.blocks[0]?.id ?? uuid()
       const isDuration = ex.trackingType === 'duration'
+      const requirementId = this.requirementIdForSlotExercise(slotId, ex.id)
       const log: SetLog = {
         id: uuid(),
         sessionId: session.id,
@@ -655,9 +798,25 @@ export const useBuffStore = defineStore('buff', {
         notes: `light:${index}`,
         deleted: false,
         track,
+        requirementId,
       }
       await getDb().setLogs.put(log)
       this.setLogs.push(log)
+    },
+
+    /** Pick the open requirement for this slot/exercise (prefer remaining work). */
+    requirementIdForSlotExercise(slotId: string, exerciseId: string): string | null {
+      const allocs = this.weekPlan?.requirementAllocations
+      if (!allocs) return null
+      const programme = getProgramme(this.weekPlan?.programmeId, this.customProgrammes)
+      const reqs = (programme.requirements ?? []).filter((r) => r.slotId === slotId)
+      const open = reqs.find((r) => {
+        const a = allocs[r.id]
+        return a && a.exerciseId === exerciseId && a.remainingSets > 0
+      })
+      if (open) return open.id
+      const any = reqs.find((r) => allocs[r.id]?.exerciseId === exerciseId)
+      return any?.id ?? null
     },
 
     /**
@@ -726,9 +885,27 @@ export const useBuffStore = defineStore('buff', {
 
     async updateSettings(patch: Partial<Settings>) {
       if (!this.settings) return
+      const prevExtended = !!this.settings.extendedLibrary
       this.settings = { ...this.settings, ...patch }
       await getDb().settings.put(this.settings)
       if (patch.theme) applyTheme(patch.theme)
+      if ('extendedLibrary' in patch && !!patch.extendedLibrary !== prevExtended) {
+        const extended = !!this.settings.extendedLibrary
+        for (const ex of this.exercises) {
+          const next = applyEffectiveEnabled(ex, extended)
+          if (next.enabled !== ex.enabled) {
+            ex.enabled = next.enabled
+            await getDb().exercises.put(ex)
+          }
+        }
+        await this.rebalanceActiveProgramme({ force: true })
+      }
+    },
+
+    async dismissProgrammeUpdate() {
+      if (!this.weekPlan) return
+      this.weekPlan.lastProgrammeUpdate = null
+      await getDb().weekPlans.put(this.weekPlan)
     },
 
     async exportBackup(): Promise<BackupPayload> {

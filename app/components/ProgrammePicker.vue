@@ -5,7 +5,7 @@ const props = withDefaults(defineProps<{
   label?: string
 }>(), {
   disabled: false,
-  label: 'Programme',
+  label: 'This week’s programme',
 })
 
 const emit = defineEmits<{
@@ -20,15 +20,23 @@ function select(id: string) {
   if (props.disabled || id === props.modelValue) return
   emit('update:modelValue', id)
 }
+
+function titleCase(name: string) {
+  if (!name) return name
+  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()
+}
 </script>
 
 <template>
-  <div class="programme-picker">
-    <div class="row between head">
-      <span class="label">{{ label }}</span>
-      <span class="focus muted">{{ selected.focus }}</span>
-    </div>
-    <p class="desc muted">{{ selected.description }}</p>
+  <div
+    class="programme-picker panel"
+    :style="{ '--prog': selected.color, '--accent': selected.color }"
+  >
+    <div class="label">{{ label }}</div>
+    <div class="display programme-title">{{ titleCase(selected.name) }}</div>
+    <p class="focus">{{ selected.focus }}</p>
+    <p v-if="selected.description" class="desc muted">{{ selected.description }}</p>
+
     <div
       class="programme-chips"
       role="tablist"
@@ -47,7 +55,7 @@ function select(id: string) {
         @click="select(prog.id)"
       >
         <span class="programme-chip-dot" aria-hidden="true" />
-        <span class="programme-chip-label">{{ prog.name }}</span>
+        <span class="programme-chip-label">{{ prog.code ? `${prog.code} ${prog.name}` : prog.name }}</span>
       </button>
     </div>
   </div>
@@ -55,18 +63,26 @@ function select(id: string) {
 
 <style scoped>
 .programme-picker {
-  margin: 8px 0 4px;
+  margin: 12px 0 8px;
+  border-left: 2px solid var(--prog, var(--accent));
+  padding-left: 14px;
 }
-.head {
-  margin-bottom: 2px;
+.programme-title {
+  font-size: 32px;
+  letter-spacing: 0;
+  line-height: 1;
+  margin: 4px 0 6px;
+  color: var(--prog, var(--accent));
+  text-transform: none;
 }
 .focus {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text);
 }
 .desc {
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   font-size: 12px;
 }
 .programme-chips {
@@ -76,6 +92,7 @@ function select(id: string) {
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  margin-top: 4px;
 }
 .programme-chips::-webkit-scrollbar {
   display: none;

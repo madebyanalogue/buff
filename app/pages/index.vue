@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CATEGORY_COLOR, CATEGORY_LABEL, CATEGORY_ORDER } from '../../shared/categories'
-import { filterSlotsForProgramme } from '../../shared/programmes'
+import { filterSlotsForProgramme, programmeExerciseForSlot, programmeShortLabel } from '../../shared/programmes'
 import type { ProgressTrack, Slot } from '../../shared/types'
 
 const buff = useBuffStore()
@@ -20,6 +20,7 @@ function groupSlotsForTrack(track: ProgressTrack) {
     buff.activeProgrammeId,
     buff.customProgrammes,
   )
+  const programme = buff.activeProgramme
   const items = programmeSlots
     .map((slot: Slot) => {
       const sp = week.slots.find((s) => s.slotId === slot.id)
@@ -27,7 +28,7 @@ function groupSlotsForTrack(track: ProgressTrack) {
       return {
         slot,
         progress: sp,
-        exercise: buff.exerciseMap[slot.defaultExerciseId] ?? null,
+        exercise: programmeExerciseForSlot(programme, slot, buff.exercises),
       }
     })
     .filter((x): x is NonNullable<typeof x> => !!x)
@@ -81,9 +82,8 @@ function exerciseEquipmentLabel(ex: { equipment: string; guideId: string } | nul
   return ex.equipment
 }
 
-function programmeLetter(name: string) {
-  const match = name.match(/\b([A-D])\b/i)
-  return match?.[1]?.toUpperCase() ?? ''
+function programmeLetter() {
+  return programmeShortLabel(activeProgramme.value)
 }
 </script>
 
@@ -95,10 +95,39 @@ function programmeLetter(name: string) {
         class="page-title programme-letter"
         :style="{ color: activeProgramme.color }"
         :aria-label="activeProgramme.name"
-      >{{ programmeLetter(activeProgramme.name) }}</span>
+      >{{ programmeLetter() }}</span>
     </div>
 
     <SessionTimer />
+
+    <div
+      v-if="buff.weekPlan?.lastProgrammeUpdate && (buff.weekPlan.lastProgrammeUpdate.replaced.length || buff.weekPlan.lastProgrammeUpdate.missing.length)"
+      class="panel programme-update"
+    >
+      <div class="row between">
+        <span class="label">Programme updated</span>
+        <button type="button" class="ghost" @click="buff.dismissProgrammeUpdate()">Dismiss</button>
+      </div>
+      <p v-if="buff.weekPlan.lastProgrammeUpdate.coverageMaintained" class="muted update-copy">
+        Coverage maintained — {{ buff.weekPlan.lastProgrammeUpdate.replaced.length }} exercise{{ buff.weekPlan.lastProgrammeUpdate.replaced.length === 1 ? '' : 's' }} substituted.
+      </p>
+      <p v-else class="muted update-copy">
+        Coverage gap — {{ buff.weekPlan.lastProgrammeUpdate.missing.length }} requirement{{ buff.weekPlan.lastProgrammeUpdate.missing.length === 1 ? '' : 's' }} need an enabled alternative.
+      </p>
+      <ul v-if="buff.weekPlan.lastProgrammeUpdate.replaced.length" class="update-list muted">
+        <li v-for="r in buff.weekPlan.lastProgrammeUpdate.replaced" :key="r.requirementId">
+          {{ buff.exerciseMap[r.fromExerciseId]?.name ?? r.fromExerciseId }}
+          → {{ buff.exerciseMap[r.toExerciseId]?.name ?? r.toExerciseId }}
+          ({{ r.sets }} sets)
+        </li>
+      </ul>
+      <ul v-if="buff.weekPlan.lastProgrammeUpdate.missing.length" class="update-list muted">
+        <li v-for="m in buff.weekPlan.lastProgrammeUpdate.missing" :key="m.requirementId">
+          Missing: {{ buff.exerciseMap[m.preferredExerciseId]?.name ?? m.preferredExerciseId }}
+          ({{ m.sets }} sets)
+        </li>
+      </ul>
+    </div>
 
     <template v-for="group in standardSlotsGrouped" :key="group.category">
       <div class="cat-heading" :style="{ '--cat': CATEGORY_COLOR[group.category] }">
@@ -144,6 +173,18 @@ function programmeLetter(name: string) {
     <p v-if="!standardSlotsGrouped.length" class="muted">
       No slotted targets in {{ activeProgramme.name }}. Explore its exercises in the library.
     </p>
+
+    <button
+      type="button"
+      class="boost-btn"
+      :class="{ on: boosted }"
+      role="switch"
+      :aria-checked="boosted"
+      aria-label="Boost — show extended programme exercises"
+      @click="toggleBoosted"
+    >
+      Boost
+    </button>
 
     <template v-if="boosted">
       <div class="section-title">Boost</div>
@@ -194,18 +235,6 @@ function programmeLetter(name: string) {
       <p v-if="!boostedSlotsGrouped.length" class="muted">No boost recommendations for this programme.</p>
     </template>
 
-    <button
-      type="button"
-      class="boost-btn"
-      :class="{ on: boosted }"
-      role="switch"
-      :aria-checked="boosted"
-      aria-label="Boost — show extended programme exercises"
-      @click="toggleBoosted"
-    >
-      Boost
-    </button>
-
     <ExerciseGuideSheet
       :exercise="openGuide.exercise"
       :guide="openGuide.guide"
@@ -217,6 +246,18 @@ function programmeLetter(name: string) {
 <style scoped>
 .today-page {
   padding-bottom: 100px;
+}
+.programme-update {
+  margin-top: 10px;
+  padding: 12px;
+}
+.update-copy {
+  margin: 6px 0 0;
+}
+.update-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
 }
 .title-row {
   align-items: baseline;
@@ -236,20 +277,12 @@ function programmeLetter(name: string) {
 .boost-btn {
   width: 100%;
   margin-top: 20px;
-  min-height: var(--touch);
-  border: 1px solid var(--rule);
-  background: var(--panel);
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-weight: 300;
-  font-size: 18px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .boost-btn.on {
+  background: var(--accent);
+  color: var(--accent-ink);
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
-  color: var(--accent);
+  font-weight: 600;
 }
 .today-card {
   display: flex;

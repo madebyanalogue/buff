@@ -38,10 +38,21 @@ const RADIUS = 1.15
 const MATRIX_ROWS = 4
 const MATRIX_COLS = 4
 const matrixSize = MATRIX_COLS * PITCH
-const matrixCells = Array.from({ length: MATRIX_ROWS * MATRIX_COLS }, (_, i) => ({
-  cx: (i % MATRIX_COLS) * PITCH + PITCH / 2,
-  cy: Math.floor(i / MATRIX_COLS) * PITCH + PITCH / 2,
-}))
+/** 4×4 tile with corners dropped so the light reads as a circle. */
+const matrixCells = Array.from({ length: MATRIX_ROWS * MATRIX_COLS }, (_, i) => {
+  const col = i % MATRIX_COLS
+  const row = Math.floor(i / MATRIX_COLS)
+  const corner =
+    (row === 0 && col === 0)
+    || (row === 0 && col === MATRIX_COLS - 1)
+    || (row === MATRIX_ROWS - 1 && col === 0)
+    || (row === MATRIX_ROWS - 1 && col === MATRIX_COLS - 1)
+  if (corner) return null
+  return {
+    cx: col * PITCH + PITCH / 2,
+    cy: row * PITCH + PITCH / 2,
+  }
+}).filter((cell): cell is { cx: number; cy: number } => cell != null)
 
 const iconSize = computed(() => props.size ?? (props.variant === 'dots' ? 8 : matrixSize))
 

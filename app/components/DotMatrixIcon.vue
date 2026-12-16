@@ -1,5 +1,5 @@
 <script setup lang="ts">
-export type DotPattern = 'lift' | 'cardio' | 'mobility' | 'check' | 'timer' | 'progress' | 'today' | 'week' | 'session' | 'library' | 'history' | 'programmes' | 'lamp' | 'lampOff' | 'block' | 'search' | 'settings' | 'info' | 'infoOn'
+export type DotPattern = 'lift' | 'cardio' | 'mobility' | 'check' | 'timer' | 'progress' | 'today' | 'week' | 'session' | 'library' | 'history' | 'programmes' | 'lamp' | 'lampOff' | 'block' | 'search' | 'settings' | 'info' | 'infoOn' | 'chevron' | 'plus' | 'minus'
 
 const props = withDefaults(defineProps<{
   name: DotPattern
@@ -194,6 +194,36 @@ const PATTERNS: Record<DotPattern, number[]> = {
     0,0,1,0,1,0,1,
     0,0,1,0,0,0,1,
     0,0,1,1,1,1,1,
+    0,0,0,0,0,0,0,
+  ],
+  /** Right-pointing chevron */
+  chevron: [
+    0,0,0,0,0,0,0,
+    0,0,1,0,0,0,0,
+    0,0,0,1,0,0,0,
+    0,0,0,0,1,0,0,
+    0,0,0,1,0,0,0,
+    0,0,1,0,0,0,0,
+    0,0,0,0,0,0,0,
+  ],
+  /** Plus */
+  plus: [
+    0,0,0,1,0,0,0,
+    0,0,0,1,0,0,0,
+    0,0,0,1,0,0,0,
+    1,1,1,1,1,1,1,
+    0,0,0,1,0,0,0,
+    0,0,0,1,0,0,0,
+    0,0,0,1,0,0,0,
+  ],
+  /** Minus */
+  minus: [
+    0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,
+    1,1,1,1,1,1,1,
+    0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,
     0,0,0,0,0,0,0,
   ],
 }

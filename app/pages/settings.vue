@@ -52,6 +52,25 @@ async function toggleLightMode() {
   const next = lightMode.value ? 'dark' : 'light'
   await buff.updateSettings({ theme: next })
 }
+
+const autoRotate = computed(() => !!buff.settings?.programmeAutoRotate)
+const extendedLibrary = computed(() => !!buff.settings?.extendedLibrary)
+
+async function toggleAutoRotate() {
+  await buff.updateSettings({ programmeAutoRotate: !autoRotate.value })
+}
+
+async function toggleExtendedLibrary() {
+  await buff.updateSettings({ extendedLibrary: !extendedLibrary.value })
+}
+
+async function resetAllOverrides() {
+  const ok = window.confirm('Clear all individual exercise on/off overrides? Tier defaults will apply again.')
+  if (!ok) return
+  for (const ex of buff.exercises) {
+    if (ex.enabledOverride != null) await buff.resetExerciseOverride(ex.id)
+  }
+}
 </script>
 
 <template>
@@ -81,6 +100,49 @@ async function toggleLightMode() {
       <button type="button" :class="{ accent: buff.settings?.units === 'lb' }" @click="saveUnits('lb')">lb</button>
     </div>
     <p class="muted">Weights are stored in kg; lb is a display preference for later polish.</p>
+
+    <div class="section-title">Extended exercise library</div>
+    <button
+      type="button"
+      class="theme-card"
+      role="switch"
+      :aria-checked="extendedLibrary"
+      :class="{ on: extendedLibrary }"
+      aria-label="Extended exercise library"
+      @click="toggleExtendedLibrary"
+    >
+      <div class="label">Extended library</div>
+      <span class="theme-card-state muted">{{ extendedLibrary ? 'On' : 'Off' }}</span>
+      <span class="enable-toggle" :class="{ on: extendedLibrary }" aria-hidden="true">
+        <span class="enable-knob" />
+      </span>
+    </button>
+    <p class="muted">
+      Off by default. When on, EXT exercises become available unless you turned one off individually. Adds variety, not volume.
+    </p>
+    <button type="button" class="ghost" style="width:100%;margin-top:8px" @click="resetAllOverrides">
+      Reset exercise overrides
+    </button>
+
+    <div class="section-title">Programme rotation</div>
+    <button
+      type="button"
+      class="theme-card"
+      role="switch"
+      :aria-checked="autoRotate"
+      :class="{ on: autoRotate }"
+      aria-label="Auto-rotate programmes each week"
+      @click="toggleAutoRotate"
+    >
+      <div class="label">Auto-rotate weeks</div>
+      <span class="theme-card-state muted">{{ autoRotate ? 'On' : 'Off' }}</span>
+      <span class="enable-toggle" :class="{ on: autoRotate }" aria-hidden="true">
+        <span class="enable-knob" />
+      </span>
+    </button>
+    <p class="muted">
+      When on, each new calendar week advances BASE → RANGE → LOAD → FLOW. Manual selection still works. Weights never auto-increase.
+    </p>
 
     <div class="section-title">Rest timer default</div>
     <div class="row">

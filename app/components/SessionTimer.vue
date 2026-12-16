@@ -2,22 +2,19 @@
 import {
   formatClockFromSeconds,
   formatDigitalClock,
-  gymMinutesOnDay,
+  isGymSession,
   sessionElapsedMs,
+  sessionStartDateKey,
 } from '../../shared/sessionTime'
 import { toLocalDateKey } from '../../shared/dates'
+import type { Session } from '../../shared/types'
 
 const buff = useBuffStore()
-const router = useRouter()
 const today = toLocalDateKey()
 
-function goSession() {
-  void router.push('/session')
-}
-
-const mode = ref<'work' | 'rest'>('work')
-const restLeft = ref(0)
 const nowMs = ref(Date.now())
+const restLeft = ref(0)
+const restActive = ref(false)
 
 let tick: ReturnType<typeof setInterval> | null = null
 let restTimer: ReturnType<typeof setInterval> | null = null
@@ -33,22 +30,53 @@ const effectiveNow = computed(() => {
   return nowMs.value
 })
 
-const workDisplay = computed(() => {
+const display = computed(() => {
   if (!session.value) return formatDigitalClock(0)
   return formatDigitalClock(sessionElapsedMs(session.value, effectiveNow.value))
 })
 
 const restDisplay = computed(() => formatClockFromSeconds(restLeft.value))
 
-const display = computed(() => (mode.value === 'rest' ? restDisplay.value : workDisplay.value))
+const restDefaultSeconds = computed(() => buff.settings?.restTimerDefaultSeconds ?? 90)
 
-const todayGymMin = computed(() => gymMinutesOnDay(buff.sessions, today, nowMs.value))
+/** Finished gym sessions started today — cards under the clock. */
+const loggedToday = computed(() =>
+  buff.sessions
+    .filter(
+      (s) =>
+        s.status === 'finished'
+        && isGymSession(s)
+        && sessionStartDateKey(s) === today,
+    )
+    .slice()
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+)
 
 const headLabel = computed(() => {
-  if (mode.value === 'rest') return 'Rest'
   if (paused.value) return 'Paused'
+  if (running.value) return 'Session'
   return 'Session'
 })
+
+/** Gallop only while the work clock is actively ticking. */
+const horseRunning = computed(() => running.value && !paused.value)
+const horsePaused = computed(() => paused.value)
+
+function loggedDurationLabel(s: Session) {
+  const totalMin = Math.max(1, Math.round(sessionElapsedMs(s) / 60000))
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  if (h <= 0) return `${m} min`
+  if (m <= 0) return `${h} hr`
+  return `${h} hr ${m} min`
+}
+
+function loggedTimeLabel(s: Session) {
+  return new Date(s.startedAt).toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
 
 function clearTick() {
   if (tick) {
@@ -57,13 +85,13 @@ function clearTick() {
   }
 }
 
-function clearRest() {
+function stopRest() {
   if (restTimer) {
     clearInterval(restTimer)
     restTimer = null
   }
   restLeft.value = 0
-  mode.value = 'work'
+  restActive.value = false
 }
 
 function ensureTick() {
@@ -79,155 +107,241 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTick()
-  if (restTimer) clearInterval(restTimer)
+  stopRest()
 })
 
-watch(
-  session,
-  (s) => {
-    if (!s) clearRest()
-  },
-)
-
 async function start() {
-  clearRest()
   if (session.value?.status === 'paused') await buff.resumeSession()
   else if (!session.value) await buff.startSession()
-  mode.value = 'work'
   nowMs.value = Date.now()
 }
 
 async function pause() {
   if (!running.value || paused.value) return
-  clearRest()
   await buff.pauseSession()
   nowMs.value = Date.now()
 }
 
 async function resume() {
-  clearRest()
   await buff.resumeSession()
   nowMs.value = Date.now()
 }
 
 async function clearSession() {
   if (!paused.value) return
-  clearRest()
   await buff.discardSession()
   nowMs.value = Date.now()
 }
 
+/** Log current elapsed time as a finished session card (does not navigate). */
+async function logSession() {
+  if (!running.value) return
+  await buff.finishSession()
+  nowMs.value = Date.now()
+}
+
+async function deleteLogged(id: string) {
+  const s = loggedToday.value.find((x) => x.id === id)
+  const label = s ? loggedDurationLabel(s) : 'this session'
+  const ok = window.confirm(`Delete logged time (${label})? This cannot be undone.`)
+  if (!ok) return
+  await buff.deleteSession(id)
+}
+
 function startRest() {
-  if (!running.value || paused.value) return
-  const secs = buff.settings?.restTimerDefaultSeconds ?? 90
+  const secs = restDefaultSeconds.value
   if (secs <= 0) return
-  clearRest()
-  mode.value = 'rest'
+  stopRest()
+  restActive.value = true
   restLeft.value = secs
   restTimer = setInterval(() => {
     restLeft.value -= 1
-    if (restLeft.value <= 0) {
-      clearRest()
-    }
+    if (restLeft.value <= 0) stopRest()
   }, 1000)
-}
-
-function continueWork() {
-  clearRest()
 }
 </script>
 
 <template>
-  <div
-    class="session-timer panel"
-    :class="{ rest: mode === 'rest', running, paused }"
-  >
-    <div class="row between timer-head">
-      <span class="label">{{ headLabel }}</span>
-      <span v-if="todayGymMin" class="label gym-total">{{ todayGymMin }} min today</span>
+  <div class="timer-block">
+    <div
+      class="session-timer panel"
+      :class="{ running, paused }"
+    >
+      <div class="row between timer-head">
+        <span class="label">{{ headLabel }}</span>
+      </div>
+
+      <div class="clock-stage">
+        <div v-if="false" class="horse-slot" aria-hidden="true">
+          <DotMatrixHorse
+            :running="horseRunning"
+            :paused="horsePaused"
+            :dot-size="2.8"
+            :dot-gap="2.2"
+            :fps="12"
+          />
+        </div>
+        <div class="clock" aria-live="polite">
+          <DotMatrixClock :value="display" :pitch="5" :radius="1.4" />
+        </div>
+      </div>
+
+      <div class="row actions">
+        <template v-if="!running">
+          <button type="button" class="accent start" @click="start">
+            Start session
+          </button>
+        </template>
+        <template v-else-if="paused">
+          <button type="button" class="accent" @click="resume">
+            Resume
+          </button>
+          <button type="button" class="ghost clear" @click="clearSession">
+            Clear
+          </button>
+          <button type="button" class="ghost log" @click="logSession">
+            Log
+          </button>
+        </template>
+        <template v-else>
+          <button type="button" @click="pause">
+            Pause
+          </button>
+          <button type="button" class="ghost log" @click="logSession">
+            Log
+          </button>
+        </template>
+      </div>
     </div>
 
-    <div class="clock" aria-live="polite">
-      <DotMatrixClock :value="display" :pitch="5" :radius="1.4" />
-    </div>
+    <div
+      class="rest-panel panel"
+      :class="{ active: restActive }"
+    >
+      <div class="row between timer-head">
+        <span class="label">Rest</span>
+        <span v-if="!restActive" class="muted rest-default">{{ restDefaultSeconds }}s</span>
+      </div>
 
-    <div class="row actions">
-      <template v-if="!running">
-        <button type="button" class="accent start" @click="start">
-          Start session
-        </button>
-      </template>
-      <template v-else-if="mode === 'rest'">
-        <button type="button" class="accent" @click="continueWork">
-          Continue
-        </button>
-        <button type="button" class="ghost log" @click="goSession">
-          Log
-        </button>
-      </template>
-      <template v-else-if="paused">
-        <button type="button" class="accent" @click="resume">
-          Resume
-        </button>
-        <button type="button" class="ghost clear" @click="clearSession">
-          Clear
-        </button>
-        <button type="button" class="ghost log" @click="goSession">
-          Log
-        </button>
+      <template v-if="restActive">
+        <div class="rest-clock" aria-live="polite">
+          <DotMatrixClock :value="restDisplay" :pitch="5" :radius="1.4" />
+        </div>
+        <div class="row actions">
+          <button type="button" class="accent" @click="stopRest">
+            Skip
+          </button>
+        </div>
       </template>
       <template v-else>
-        <button type="button" @click="pause">
-          Pause
-        </button>
+        <div class="row actions">
+          <button
+            type="button"
+            class="rest-start"
+            :disabled="restDefaultSeconds <= 0"
+            @click="startRest"
+          >
+            Start rest
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <div v-if="loggedToday.length" class="logged-stack stack">
+      <div
+        v-for="s in loggedToday"
+        :key="s.id"
+        class="panel logged-card"
+      >
+        <div class="logged-main">
+          <span class="label">Logged</span>
+          <span class="logged-time display">{{ loggedDurationLabel(s) }}</span>
+          <span class="muted logged-when">{{ loggedTimeLabel(s) }}</span>
+        </div>
         <button
           type="button"
-          class="rest-btn"
-          :disabled="buff.settings?.restTimerDefaultSeconds === 0"
-          @click="startRest"
+          class="ghost danger logged-delete"
+          aria-label="Delete logged session"
+          @click="deleteLogged(s.id)"
         >
-          Rest
+          Delete
         </button>
-        <button type="button" class="ghost log" @click="goSession">
-          Log
-        </button>
-      </template>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.session-timer {
-  margin-top: 4px;
-  padding: 14px 12px 12px;
+.timer-block {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.session-timer.rest {
-  border-color: var(--rest);
-  background: color-mix(in srgb, var(--rest) 10%, var(--panel));
+.session-timer,
+.rest-panel {
+  padding: 14px 12px 12px;
 }
 .timer-head {
   margin-bottom: 6px;
 }
-.session-timer.rest .timer-head .label {
-  color: var(--rest);
+.clock-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 6px;
 }
-.gym-total {
-  color: var(--muted);
+.horse-slot {
+  height: 115px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  margin-top: 10px;
 }
 .clock {
   color: var(--accent);
-  padding: 10px 0 6px;
   min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.session-timer.rest .clock {
-  color: var(--rest);
+  width: 100%;
 }
 .session-timer:not(.running) .clock,
 .session-timer.paused .clock {
   color: var(--muted);
+}
+.rest-panel {
+  border-color: color-mix(in srgb, var(--rest) 35%, var(--rule));
+}
+.rest-panel.active {
+  border-color: var(--rest);
+  background: color-mix(in srgb, var(--rest) 10%, var(--panel));
+}
+.rest-panel .label {
+  color: var(--rest);
+}
+.rest-default {
+  font-size: 12px;
+}
+.rest-clock {
+  color: var(--rest);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 4px 0 6px;
+}
+.rest-start {
+  border-color: var(--rest);
+  color: var(--rest);
+  background: transparent;
+  width: 100%;
+}
+.rest-start:disabled {
+  opacity: 0.35;
 }
 .actions {
   gap: 8px;
@@ -242,15 +356,35 @@ function continueWork() {
   width: 100%;
   flex: 1 1 100%;
 }
-.rest-btn {
-  border-color: var(--rest);
-  color: var(--rest);
-  background: transparent;
-}
-.rest-btn:disabled {
-  opacity: 0.35;
-}
 .log {
   background: var(--panel-2);
+}
+.logged-stack {
+  gap: 8px;
+}
+.logged-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+}
+.logged-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.logged-time {
+  font-size: 18px;
+  color: var(--text);
+}
+.logged-when {
+  font-size: 12px;
+}
+.logged-delete {
+  flex-shrink: 0;
+  min-width: unset;
+  padding-inline: 12px;
 }
 </style>

@@ -13,8 +13,16 @@ import type {
 import { buildSeed } from './seed'
 import { weekStartMonday } from './dates'
 import { withBoostedPlanDefaults } from './progress'
-import { DEFAULT_PROGRAMME_ID } from './programmes'
+import {
+  DEFAULT_PROGRAMME_ID,
+  getProgramme,
+  nextProgrammeInRotation,
+  applyProgrammeToPlan,
+} from './programmes'
 import { BOOSTED_WEEK } from './types'
+
+/** Catalogue sync level — P01–P04 + adaptive tiers. */
+const CATALOGUE_SCHEMA = 4
 
 export class BuffDB extends Dexie {
   exercises!: Table<Exercise, string>
@@ -56,6 +64,7 @@ export async function ensureSeeded(preset: 'reduced' | 'full' = 'reduced'): Prom
   const db = getDb()
   const existing = await db.settings.get('settings')
   if (existing) {
+    await syncBuiltInCatalogue(existing)
     await ensureCurrentWeekPlan()
     return
   }
@@ -74,9 +83,106 @@ export async function ensureSeeded(preset: 'reduced' | 'full' = 'reduced'): Prom
   )
 }
 
-export async function ensureCurrentWeekPlan(): Promise<WeekPlan> {
+/**
+ * Non-destructive catalogue sync: add missing exercises/slots/guides,
+ * refresh names/alternatives, never overwrite currentWeightKg or wipe history.
+ */
+async function syncBuiltInCatalogue(settings: Settings): Promise<void> {
+  if ((settings.schemaVersion ?? 1) >= CATALOGUE_SCHEMA) return
+
   const db = getDb()
+  const seed = buildSeed(settings.onboardingPreset === 'full' ? 'full' : 'reduced')
+  const existingExercises = await db.exercises.toArray()
+  const byId = Object.fromEntries(existingExercises.map((e) => [e.id, e]))
+
+  await db.transaction('rw', [db.exercises, db.guides, db.slots, db.settings], async () => {
+    for (const slot of seed.slots) {
+      const current = await db.slots.get(slot.id)
+      if (!current) {
+        await db.slots.put(slot)
+      } else {
+        await db.slots.put({
+          ...current,
+          name: slot.name,
+          category: slot.category,
+          alternativeExerciseIds: slot.alternativeExerciseIds,
+          // Keep user's defaultExerciseId / targetSets
+          defaultExerciseId: current.defaultExerciseId || slot.defaultExerciseId,
+        })
+      }
+    }
+
+    const extendedLibrary = settings.extendedLibrary ?? false
+
+    for (const ex of seed.exercises) {
+      const current = byId[ex.id]
+      if (!current) {
+        await db.exercises.put(ex)
+      } else {
+        // Do not invent enabledOverride from old defaults (provenance unknown).
+        const tier = ex.tier ?? 'standard'
+        const override = current.enabledOverride ?? null
+        const nextEnabled = override != null
+          ? override
+          : (tier === 'extended' ? extendedLibrary : true)
+        await db.exercises.put({
+          ...current,
+          name: ex.name,
+          slotId: ex.slotId,
+          equipment: ex.equipment,
+          trackingType: ex.trackingType,
+          repMin: ex.repMin,
+          repMax: ex.repMax,
+          weightMode: ex.weightMode,
+          weightStepKg: ex.weightStepKg,
+          unilateral: ex.unilateral,
+          movement: ex.movement,
+          guideId: ex.guideId,
+          tier,
+          enabledOverride: override,
+          enabled: nextEnabled,
+          // Preserve currentWeightKg + notes
+        })
+      }
+    }
+
+    for (const guide of seed.guides) {
+      await db.guides.put(guide)
+    }
+
+    await db.settings.put({
+      ...settings,
+      schemaVersion: CATALOGUE_SCHEMA,
+      programmeAutoRotate: settings.programmeAutoRotate ?? false,
+      extendedLibrary,
+    })
+  })
+
+  // Refresh current-week targets from the redesigned built-in programmes.
   const weekStart = weekStartMonday()
+  const plan = await db.weekPlans.get(weekStart)
+  if (!plan) return
+  const programme = getProgramme(plan.programmeId ?? plan.systemId)
+  if (programme.custom) return
+
+  const slots = await db.slots.toArray()
+  const exercises = await db.exercises.toArray()
+  const exerciseById = Object.fromEntries(exercises.map((e) => [e.id, e]))
+  const next = applyProgrammeToPlan(plan, programme, slots)
+  await db.weekPlans.put(next)
+  for (const slot of slots) {
+    const pick = programme.exerciseIds.find((id) => exerciseById[id]?.slotId === slot.id)
+    await db.slots.put({
+      ...slot,
+      targetSets: next.slotTargets[slot.id] ?? 0,
+      defaultExerciseId: pick ?? slot.defaultExerciseId,
+    })
+  }
+}
+
+/** Create or return a week plan for any Monday key (no auto-rotate unless current week). */
+export async function ensureWeekPlanAt(weekStart: string): Promise<WeekPlan> {
+  const db = getDb()
   const existing = await db.weekPlans.get(weekStart)
   const slots = await db.slots.toArray()
   if (existing) {
@@ -86,6 +192,7 @@ export async function ensureCurrentWeekPlan(): Promise<WeekPlan> {
       || existing.boostedCardioMinutes == null
       || existing.boostedMobilityDays == null
       || existing.boostedStrengthDays == null
+      || !existing.programmeId
     ) {
       await db.weekPlans.put(normalized)
     }
@@ -94,38 +201,50 @@ export async function ensureCurrentWeekPlan(): Promise<WeekPlan> {
 
   const settings = await db.settings.get('settings')
   const previous = await db.weekPlans.orderBy('weekStartLocal').reverse().first()
+  const isCurrent = weekStart === weekStartMonday()
+
+  let programmeId = previous?.programmeId ?? previous?.systemId ?? DEFAULT_PROGRAMME_ID
+  if (isCurrent && settings?.programmeAutoRotate && previous?.weekStartLocal !== weekStart) {
+    programmeId = nextProgrammeInRotation(programmeId)
+  }
+  const programme = getProgramme(programmeId)
 
   const slotTargets: Record<string, number> = {}
   const boostedSlotTargets: Record<string, number> = {}
   for (const slot of slots) {
-    slotTargets[slot.id] = previous?.slotTargets[slot.id] ?? slot.targetSets
+    slotTargets[slot.id] = programme.slotTargets[slot.id] ?? 0
     boostedSlotTargets[slot.id] = previous?.boostedSlotTargets?.[slot.id] ?? slot.targetSets
   }
 
-  const plan: WeekPlan = {
+  let plan: WeekPlan = {
     weekStartLocal: weekStart,
     slotTargets,
-    cardioMinutes: previous?.cardioMinutes ?? 60,
-    mobilityDays: previous?.mobilityDays ?? 5,
-    strengthDays: previous?.strengthDays ?? 2,
+    cardioMinutes: programme.cardioMinutes ?? previous?.cardioMinutes ?? 60,
+    mobilityDays: programme.mobilityDays ?? previous?.mobilityDays ?? 5,
+    strengthDays: programme.strengthDays ?? previous?.strengthDays ?? 2,
     boostedSlotTargets,
     boostedCardioMinutes: previous?.boostedCardioMinutes ?? BOOSTED_WEEK.cardioMinutes,
     boostedMobilityDays: previous?.boostedMobilityDays ?? BOOSTED_WEEK.mobilityDays,
     boostedStrengthDays: previous?.boostedStrengthDays ?? BOOSTED_WEEK.strengthDays,
-    programmeId: previous?.programmeId ?? previous?.systemId ?? DEFAULT_PROGRAMME_ID,
-    systemId: previous?.programmeId ?? previous?.systemId ?? DEFAULT_PROGRAMME_ID,
+    programmeId,
+    systemId: programmeId,
   }
 
-  // Snapshot uses current targets; historical plans remain untouched
-  if (settings?.onboardingPreset === 'reduced' && !previous) {
-    for (const id of Object.keys(slotTargets)) {
-      const n = slotTargets[id] ?? 0
-      slotTargets[id] = n <= 0 ? 0 : Math.ceil(n / 2)
+  plan = applyProgrammeToPlan(plan, programme, slots)
+
+  if (isCurrent && settings?.onboardingPreset === 'reduced' && !previous) {
+    for (const id of Object.keys(plan.slotTargets)) {
+      const n = plan.slotTargets[id] ?? 0
+      plan.slotTargets[id] = n <= 0 ? 0 : Math.ceil(n / 2)
     }
   }
 
   await db.weekPlans.put(plan)
   return plan
+}
+
+export async function ensureCurrentWeekPlan(): Promise<WeekPlan> {
+  return ensureWeekPlanAt(weekStartMonday())
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {
