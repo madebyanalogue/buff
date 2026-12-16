@@ -21,10 +21,11 @@ function select(id: string) {
   emit('update:modelValue', id)
 }
 
-function titleCase(name: string) {
+const selectedTitle = computed(() => {
+  const name = selected.value.name
   if (!name) return name
   return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()
-}
+})
 </script>
 
 <template>
@@ -33,7 +34,7 @@ function titleCase(name: string) {
     :style="{ '--prog': selected.color, '--accent': selected.color }"
   >
     <div class="label">{{ label }}</div>
-    <div class="display programme-title">{{ titleCase(selected.name) }}</div>
+    <div class="display programme-title">{{ selectedTitle }}</div>
     <p class="focus">{{ selected.focus }}</p>
     <p v-if="selected.description" class="desc muted">{{ selected.description }}</p>
 

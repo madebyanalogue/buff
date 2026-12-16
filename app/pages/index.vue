@@ -270,6 +270,7 @@ function programmeLetter() {
   margin-left: auto;
   flex-shrink: 0;
   line-height: 1;
+  letter-spacing: 0.02em;
 }
 .boost-copy {
   margin: 0 0 8px;

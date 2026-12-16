@@ -1,5 +1,11 @@
 import { defineStore } from 'pinia'
+import { toRaw } from 'vue'
 import { v4 as uuid } from 'uuid'
+
+/** Dexie cannot structured-clone Vue reactive proxies. */
+function plainClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(toRaw(value as object))) as T
+}
 import {
   ensureCurrentWeekPlan,
   ensureSeeded,
@@ -71,6 +77,7 @@ const PROGRAMME_COLORS = [
 export const useBuffStore = defineStore('buff', {
   state: () => ({
     ready: false,
+    _initPromise: null as Promise<void> | null,
     exercises: [] as Exercise[],
     guides: [] as ExerciseGuide[],
     slots: [] as Slot[],
@@ -135,19 +142,30 @@ export const useBuffStore = defineStore('buff', {
   actions: {
     async init() {
       if (!import.meta.client) return
-      await ensureSeeded('reduced')
-      await requestPersistentStorage()
-      await this.reload()
-      if (this.settings && !this.settings.onboardingComplete) {
-        await this.updateSettings({ onboardingComplete: true })
-      }
-      const active = this.sessions.find((s) => s.status === 'active' || s.status === 'paused')
-      this.activeSessionId = active?.id ?? null
-      // Ensure adaptive allocations exist for the current built-in programme.
-      if (this.weekPlan && !this.weekPlan.requirementAllocations) {
-        await this.rebalanceActiveProgramme({ force: true })
-      }
-      this.ready = true
+      if (this.ready) return
+      if (this._initPromise) return this._initPromise
+      this._initPromise = (async () => {
+        try {
+          await ensureSeeded('reduced')
+          await requestPersistentStorage()
+          await this.reload()
+          if (this.settings && !this.settings.onboardingComplete) {
+            await this.updateSettings({ onboardingComplete: true })
+          }
+          const active = this.sessions.find((s) => s.status === 'active' || s.status === 'paused')
+          this.activeSessionId = active?.id ?? null
+          // Ensure adaptive allocations exist for the current built-in programme.
+          if (this.weekPlan && !this.weekPlan.requirementAllocations) {
+            await this.rebalanceActiveProgramme({ force: true })
+          }
+        } catch (err) {
+          console.error('[buff] init failed', err)
+        } finally {
+          this.ready = true
+          this._initPromise = null
+        }
+      })()
+      return this._initPromise
     },
 
     async reload() {
@@ -188,7 +206,7 @@ export const useBuffStore = defineStore('buff', {
           || !('extendedLibrary' in settingsRaw)
         )
       ) {
-        await db.settings.put(settings)
+        await db.settings.put(plainClone(settings))
       }
       if (settings) applyTheme(settings.theme)
       this.exercises = exercises
@@ -258,11 +276,11 @@ export const useBuffStore = defineStore('buff', {
         boostedMobilityDays: BOOSTED_WEEK.mobilityDays,
         boostedStrengthDays: BOOSTED_WEEK.strengthDays,
       }
-      await db.weekPlans.put(plan)
+      await db.weekPlans.put(plainClone(plan))
       if (this.settings) {
         this.settings.onboardingPreset = preset
         this.settings.onboardingComplete = true
-        await db.settings.put(this.settings)
+        await db.settings.put(plainClone(this.settings))
       }
       await this.reload()
     },
@@ -278,7 +296,7 @@ export const useBuffStore = defineStore('buff', {
         blocks: [],
         notes: '',
       }
-      await getDb().sessions.put(session)
+      await getDb().sessions.put(plainClone(session))
       this.sessions.unshift(session)
       this.activeSessionId = session.id
       return session
@@ -289,7 +307,7 @@ export const useBuffStore = defineStore('buff', {
       if (!s || s.status === 'paused') return
       s.status = 'paused'
       s.pausedAt = isoNow()
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
     },
 
     async resumeSession() {
@@ -301,7 +319,7 @@ export const useBuffStore = defineStore('buff', {
         s.pausedAt = null
       }
       s.status = 'active'
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
     },
 
     async finishSession() {
@@ -314,7 +332,7 @@ export const useBuffStore = defineStore('buff', {
       }
       s.status = 'finished'
       s.endedAt = isoNow()
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
       this.activeSessionId = null
       // Apply any deferred adaptive changes now that the session is idle.
       await this.rebalanceActiveProgramme({ force: true })
@@ -341,7 +359,7 @@ export const useBuffStore = defineStore('buff', {
       const related = this.setLogs.filter((l) => l.sessionId === id)
       for (const log of related) {
         log.deleted = true
-        await getDb().setLogs.put(log)
+        await getDb().setLogs.put(plainClone(log))
       }
     },
 
@@ -355,7 +373,7 @@ export const useBuffStore = defineStore('buff', {
         order: s.blocks.length,
       }
       s.blocks.push(block)
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
       return block
     },
 
@@ -363,7 +381,7 @@ export const useBuffStore = defineStore('buff', {
       const s = this.activeSession
       if (!s) return
       s.blocks = s.blocks.filter((b) => b.id !== blockId).map((b, i) => ({ ...b, order: i }))
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
     },
 
     async reorderBlocks(from: number, to: number) {
@@ -375,7 +393,7 @@ export const useBuffStore = defineStore('buff', {
       blocks.splice(from, 1)
       blocks.splice(to, 0, item)
       s.blocks = blocks.map((b, i) => ({ ...b, order: i }))
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
     },
 
     async updateBlockRounds(blockId: string, rounds: number) {
@@ -384,7 +402,7 @@ export const useBuffStore = defineStore('buff', {
       const block = s.blocks.find((b) => b.id === blockId)
       if (!block) return
       block.plannedRounds = Math.max(1, rounds)
-      await getDb().sessions.put(s)
+      await getDb().sessions.put(plainClone(s))
     },
 
     async logSet(input: {
@@ -419,13 +437,13 @@ export const useBuffStore = defineStore('buff', {
         deleted: false,
         track: 'standard',
       }
-      await getDb().setLogs.put(log)
+      await getDb().setLogs.put(plainClone(log))
       this.setLogs.push(log)
       this.undoStack.push(log.id)
 
       if (input.weightKg != null && ex && !input.warmup) {
         ex.currentWeightKg = input.weightKg
-        await getDb().exercises.put(ex)
+        await getDb().exercises.put(plainClone(ex))
       }
       return log
     },
@@ -441,7 +459,7 @@ export const useBuffStore = defineStore('buff', {
       if (!log) return
       if (soft) {
         log.deleted = true
-        await getDb().setLogs.put(log)
+        await getDb().setLogs.put(plainClone(log))
       } else {
         await getDb().setLogs.delete(id)
         this.setLogs = this.setLogs.filter((l) => l.id !== id)
@@ -452,7 +470,7 @@ export const useBuffStore = defineStore('buff', {
       const log = this.setLogs.find((l) => l.id === id)
       if (!log) return
       Object.assign(log, patch)
-      await getDb().setLogs.put(log)
+      await getDb().setLogs.put(plainClone(log))
     },
 
     async updateExercise(id: string, patch: Partial<Exercise>) {
@@ -467,7 +485,7 @@ export const useBuffStore = defineStore('buff', {
         const extended = !!this.settings?.extendedLibrary
         ex.enabled = effectiveExerciseEnabled(ex, extended)
       }
-      await getDb().exercises.put(ex)
+      await getDb().exercises.put(plainClone(ex))
       if (patch.enabledOverride !== undefined || patch.enabled !== undefined) {
         await this.rebalanceActiveProgramme()
       }
@@ -479,7 +497,7 @@ export const useBuffStore = defineStore('buff', {
       if (!ex) return
       ex.enabledOverride = null
       ex.enabled = effectiveExerciseEnabled(ex, !!this.settings?.extendedLibrary)
-      await getDb().exercises.put(ex)
+      await getDb().exercises.put(plainClone(ex))
       await this.rebalanceActiveProgramme()
     },
 
@@ -510,7 +528,7 @@ export const useBuffStore = defineStore('buff', {
       })
 
       this.weekPlan = applyResolvedToPlan(this.weekPlan, this.slots, resolved)
-      await getDb().weekPlans.put(this.weekPlan)
+      await getDb().weekPlans.put(plainClone(this.weekPlan))
 
       for (const slot of this.slots) {
         const target = this.weekPlan.slotTargets[slot.id] ?? 0
@@ -524,7 +542,7 @@ export const useBuffStore = defineStore('buff', {
           slot.defaultExerciseId = preferred
           dirty = true
         }
-        if (dirty) await getDb().slots.put(slot)
+        if (dirty) await getDb().slots.put(plainClone(slot))
       }
     },
 
@@ -533,11 +551,11 @@ export const useBuffStore = defineStore('buff', {
       const currentWeek = weekStartMonday()
       if (this.selectedWeekStart !== currentWeek) return
       this.weekPlan.slotTargets[slotId] = Math.max(0, target)
-      await getDb().weekPlans.put(this.weekPlan)
+      await getDb().weekPlans.put(plainClone(this.weekPlan))
       const slot = this.slots.find((s) => s.id === slotId)
       if (slot) {
         slot.targetSets = Math.max(0, target)
-        await getDb().slots.put(slot)
+        await getDb().slots.put(plainClone(slot))
       }
     },
 
@@ -545,7 +563,7 @@ export const useBuffStore = defineStore('buff', {
       if (!this.weekPlan) return
       if (this.selectedWeekStart !== weekStartMonday()) return
       Object.assign(this.weekPlan, patch)
-      await getDb().weekPlans.put(this.weekPlan)
+      await getDb().weekPlans.put(plainClone(this.weekPlan))
     },
 
     async setProgrammeForWeek(weekStartLocal: string, programmeId: string) {
@@ -557,7 +575,7 @@ export const useBuffStore = defineStore('buff', {
       plan = applyProgrammeToPlan(plan, programme, this.slots)
       plan.requirementAllocations = undefined
       plan.lastProgrammeUpdate = null
-      await getDb().weekPlans.put(plan)
+      await getDb().weekPlans.put(plainClone(plan))
 
       if (weekStartLocal === this.selectedWeekStart) {
         this.weekPlan = plan
@@ -584,7 +602,7 @@ export const useBuffStore = defineStore('buff', {
               slot.defaultExerciseId = preferred
               dirty = true
             }
-            if (dirty) await getDb().slots.put(slot)
+            if (dirty) await getDb().slots.put(plainClone(slot))
           }
         }
       }
@@ -626,7 +644,7 @@ export const useBuffStore = defineStore('buff', {
         strengthDays: input.strengthDays ?? 2,
         custom: true,
       }
-      await getDb().programmes.put(programme)
+      await getDb().programmes.put(plainClone(programme))
       this.customProgrammes = [...this.customProgrammes, programme]
       return programme
     },
@@ -643,7 +661,7 @@ export const useBuffStore = defineStore('buff', {
       if (patch.exerciseIds) {
         next.slotTargets = slotTargetsFromExercises(patch.exerciseIds, this.exercises, this.slots, 2)
       }
-      await getDb().programmes.put(next)
+      await getDb().programmes.put(plainClone(next))
       this.customProgrammes = this.customProgrammes.map((p) => (p.id === id ? next : p))
       if (this.activeProgrammeId === id) {
         await this.setWeekProgramme(id)
@@ -666,7 +684,7 @@ export const useBuffStore = defineStore('buff', {
         id: uuid(),
         track: input.track ?? 'standard',
       }
-      await getDb().activityLogs.put(log)
+      await getDb().activityLogs.put(plainClone(log))
       this.activityLogs.push(log)
       return log
     },
@@ -699,7 +717,7 @@ export const useBuffStore = defineStore('buff', {
         blocks: [block],
         notes: '__quick__',
       }
-      await getDb().sessions.put(session)
+      await getDb().sessions.put(plainClone(session))
       this.sessions.unshift(session)
       return session
     },
@@ -800,7 +818,7 @@ export const useBuffStore = defineStore('buff', {
         track,
         requirementId,
       }
-      await getDb().setLogs.put(log)
+      await getDb().setLogs.put(plainClone(log))
       this.setLogs.push(log)
     },
 
@@ -857,7 +875,7 @@ export const useBuffStore = defineStore('buff', {
             deleted: false,
             track,
           }
-          await getDb().setLogs.put(log)
+          await getDb().setLogs.put(plainClone(log))
           this.setLogs.push(log)
         }
       } else if (target < current.length) {
@@ -887,7 +905,7 @@ export const useBuffStore = defineStore('buff', {
       if (!this.settings) return
       const prevExtended = !!this.settings.extendedLibrary
       this.settings = { ...this.settings, ...patch }
-      await getDb().settings.put(this.settings)
+      await getDb().settings.put(plainClone(this.settings))
       if (patch.theme) applyTheme(patch.theme)
       if ('extendedLibrary' in patch && !!patch.extendedLibrary !== prevExtended) {
         const extended = !!this.settings.extendedLibrary
@@ -895,7 +913,7 @@ export const useBuffStore = defineStore('buff', {
           const next = applyEffectiveEnabled(ex, extended)
           if (next.enabled !== ex.enabled) {
             ex.enabled = next.enabled
-            await getDb().exercises.put(ex)
+            await getDb().exercises.put(plainClone(ex))
           }
         }
         await this.rebalanceActiveProgramme({ force: true })
@@ -905,7 +923,7 @@ export const useBuffStore = defineStore('buff', {
     async dismissProgrammeUpdate() {
       if (!this.weekPlan) return
       this.weekPlan.lastProgrammeUpdate = null
-      await getDb().weekPlans.put(this.weekPlan)
+      await getDb().weekPlans.put(plainClone(this.weekPlan))
     },
 
     async exportBackup(): Promise<BackupPayload> {
@@ -976,13 +994,13 @@ export const useBuffStore = defineStore('buff', {
           if (payload.programmes?.length) {
             await db.programmes.bulkPut(payload.programmes.filter((p) => p.custom))
           }
-          await db.settings.put({
+          await db.settings.put(plainClone({
             ...payload.settings,
             boostedEnabled: payload.settings.boostedEnabled ?? false,
             showDetails: payload.settings.showDetails ?? false,
             onboardingComplete: payload.settings.onboardingComplete ?? true,
             theme: payload.settings.theme === 'light' ? 'light' : 'dark',
-          })
+          }))
         },
       )
       this.selectedWeekStart = weekStartMonday()

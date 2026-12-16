@@ -50,7 +50,7 @@ function isActive(to: string) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
   min-height: 56px;
   color: var(--muted);
   text-decoration: none;

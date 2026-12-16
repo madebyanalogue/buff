@@ -129,6 +129,7 @@ async function resume() {
 
 async function clearSession() {
   if (!paused.value) return
+  stopRest()
   await buff.discardSession()
   nowMs.value = Date.now()
 }
@@ -136,6 +137,7 @@ async function clearSession() {
 /** Log current elapsed time as a finished session card (does not navigate). */
 async function logSession() {
   if (!running.value) return
+  stopRest()
   await buff.finishSession()
   nowMs.value = Date.now()
 }
@@ -215,6 +217,7 @@ function startRest() {
     </div>
 
     <div
+      v-if="running"
       class="rest-panel panel"
       :class="{ active: restActive }"
     >

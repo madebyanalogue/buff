@@ -188,7 +188,7 @@ const isColon = computed(() => glyph.value === ':')
 }
 .matrix-digit circle {
   fill: white;
-  opacity: 0.1;
+  opacity: 0;
 }
 .matrix-digit circle.on {
   fill: white;

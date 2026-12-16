@@ -20,9 +20,19 @@ watch(theme, (next) => {
   applyTheme(next)
 }, { immediate: true })
 
-onMounted(() => {
+// Call on setup (SPA) and again after HMR if ready was reset.
+if (import.meta.client) {
   buff.init()
+}
+onMounted(() => {
+  if (!buff.ready) buff.init()
 })
+watch(
+  () => buff.ready,
+  (ready) => {
+    if (!ready) buff.init()
+  },
+)
 
 async function toggleDetails() {
   await buff.updateSettings({ showDetails: !showDetails.value })

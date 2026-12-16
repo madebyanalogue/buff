@@ -1,4 +1,9 @@
 import Dexie, { type Table } from 'dexie'
+
+/** Strip Vue proxies / non-cloneables before IndexedDB writes. */
+function plainClone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
 import type {
   ActivityLog,
   Exercise,
@@ -74,11 +79,11 @@ export async function ensureSeeded(preset: 'reduced' | 'full' = 'reduced'): Prom
     'rw',
     [db.exercises, db.guides, db.slots, db.weekPlans, db.settings],
     async () => {
-      await db.exercises.bulkPut(seed.exercises)
-      await db.guides.bulkPut(seed.guides)
-      await db.slots.bulkPut(seed.slots)
-      await db.weekPlans.put(seed.weekPlan)
-      await db.settings.put(seed.settings)
+      await db.exercises.bulkPut(plainClone(seed.exercises))
+      await db.guides.bulkPut(plainClone(seed.guides))
+      await db.slots.bulkPut(plainClone(seed.slots))
+      await db.weekPlans.put(plainClone(seed.weekPlan))
+      await db.settings.put(plainClone(seed.settings))
     },
   )
 }
@@ -99,16 +104,16 @@ async function syncBuiltInCatalogue(settings: Settings): Promise<void> {
     for (const slot of seed.slots) {
       const current = await db.slots.get(slot.id)
       if (!current) {
-        await db.slots.put(slot)
+        await db.slots.put(plainClone(slot))
       } else {
-        await db.slots.put({
+        await db.slots.put(plainClone({
           ...current,
           name: slot.name,
           category: slot.category,
           alternativeExerciseIds: slot.alternativeExerciseIds,
           // Keep user's defaultExerciseId / targetSets
           defaultExerciseId: current.defaultExerciseId || slot.defaultExerciseId,
-        })
+        }))
       }
     }
 
@@ -117,7 +122,7 @@ async function syncBuiltInCatalogue(settings: Settings): Promise<void> {
     for (const ex of seed.exercises) {
       const current = byId[ex.id]
       if (!current) {
-        await db.exercises.put(ex)
+        await db.exercises.put(plainClone(ex))
       } else {
         // Do not invent enabledOverride from old defaults (provenance unknown).
         const tier = ex.tier ?? 'standard'
@@ -125,7 +130,7 @@ async function syncBuiltInCatalogue(settings: Settings): Promise<void> {
         const nextEnabled = override != null
           ? override
           : (tier === 'extended' ? extendedLibrary : true)
-        await db.exercises.put({
+        await db.exercises.put(plainClone({
           ...current,
           name: ex.name,
           slotId: ex.slotId,
@@ -142,20 +147,20 @@ async function syncBuiltInCatalogue(settings: Settings): Promise<void> {
           enabledOverride: override,
           enabled: nextEnabled,
           // Preserve currentWeightKg + notes
-        })
+        }))
       }
     }
 
     for (const guide of seed.guides) {
-      await db.guides.put(guide)
+      await db.guides.put(plainClone(guide))
     }
 
-    await db.settings.put({
+    await db.settings.put(plainClone({
       ...settings,
       schemaVersion: CATALOGUE_SCHEMA,
       programmeAutoRotate: settings.programmeAutoRotate ?? false,
       extendedLibrary,
-    })
+    }))
   })
 
   // Refresh current-week targets from the redesigned built-in programmes.
@@ -169,14 +174,14 @@ async function syncBuiltInCatalogue(settings: Settings): Promise<void> {
   const exercises = await db.exercises.toArray()
   const exerciseById = Object.fromEntries(exercises.map((e) => [e.id, e]))
   const next = applyProgrammeToPlan(plan, programme, slots)
-  await db.weekPlans.put(next)
+  await db.weekPlans.put(plainClone(next))
   for (const slot of slots) {
     const pick = programme.exerciseIds.find((id) => exerciseById[id]?.slotId === slot.id)
-    await db.slots.put({
+    await db.slots.put(plainClone({
       ...slot,
       targetSets: next.slotTargets[slot.id] ?? 0,
       defaultExerciseId: pick ?? slot.defaultExerciseId,
-    })
+    }))
   }
 }
 
@@ -194,7 +199,7 @@ export async function ensureWeekPlanAt(weekStart: string): Promise<WeekPlan> {
       || existing.boostedStrengthDays == null
       || !existing.programmeId
     ) {
-      await db.weekPlans.put(normalized)
+      await db.weekPlans.put(plainClone(normalized))
     }
     return normalized
   }
@@ -239,7 +244,7 @@ export async function ensureWeekPlanAt(weekStart: string): Promise<WeekPlan> {
     }
   }
 
-  await db.weekPlans.put(plan)
+  await db.weekPlans.put(plainClone(plan))
   return plan
 }
 
