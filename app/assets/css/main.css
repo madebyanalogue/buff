@@ -104,13 +104,13 @@ html[data-theme='dark'],
 
 html[data-theme='light'],
 [data-theme='light'] {
-  --bg: #f2f3ee;
-  --panel: #ffffff;
-  --panel-2: #e6e7e0;
+  --bg: #ffffff;
+  --panel: #f0f1ec;
+  --panel-2: #e4e5df;
   --text: #1a1c18;
   --muted: #6b7068;
-  --accent: #6a9a12;
-  --accent-ink: #101110;
+  --accent: #0f7a45;
+  --accent-ink: #ffffff;
   --rest: #155fcc;
   --danger: #c44b3f;
   --rule: #d2d5cb;

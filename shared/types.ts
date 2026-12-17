@@ -231,7 +231,7 @@ export function applyTheme(theme: ThemeMode) {
   root.setAttribute('data-theme', theme)
   root.style.colorScheme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#f2f3ee' : '#101110')
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#101110')
 }
 
 /** Default boosted-track week meta (independent of standard). */

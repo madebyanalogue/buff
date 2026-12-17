@@ -4,6 +4,7 @@ import type { BackupPayload } from '../../shared/types'
 
 const buff = useBuffStore()
 const message = ref('')
+const moreOpen = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const lightMode = computed(() => buff.settings?.theme === 'light')
 
@@ -40,8 +41,20 @@ async function onImportFile(ev: Event) {
   }
 }
 
-async function saveUnits(units: 'kg' | 'lb') {
-  await buff.updateSettings({ units })
+const units = computed(() => buff.settings?.units ?? 'kg')
+
+async function toggleUnits() {
+  await buff.updateSettings({ units: units.value === 'kg' ? 'lb' : 'kg' })
+}
+
+const restOptions = [0, 60, 90, 120] as const
+const restSeconds = computed(() => buff.settings?.restTimerDefaultSeconds ?? 90)
+
+function formatRest(seconds: number) {
+  if (seconds <= 0) return 'Off'
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${String(s).padStart(2, '0')}`
 }
 
 async function saveRest(seconds: number) {
@@ -77,113 +90,129 @@ async function resetAllOverrides() {
   <div>
     <h1 class="page-title">Settings</h1>
 
-    <div class="section-title">Appearance</div>
-    <button
-      type="button"
-      class="theme-card"
-      role="switch"
-      :aria-checked="lightMode"
-      :class="{ on: lightMode }"
-      aria-label="Light mode"
-      @click="toggleLightMode"
-    >
-      <div class="label">Light mode</div>
-      <span class="theme-card-state muted">{{ lightMode ? 'On' : 'Off' }}</span>
-      <span class="enable-toggle" :class="{ on: lightMode }" aria-hidden="true">
-        <span class="enable-knob" />
-      </span>
-    </button>
+    <div class="settings-grid">
+      <button
+        type="button"
+        class="theme-card"
+        role="switch"
+        :aria-checked="lightMode"
+        :class="{ on: lightMode }"
+        aria-label="Light mode"
+        @click="toggleLightMode"
+      >
+        <div class="label">Light mode</div>
+        <span class="enable-toggle" :class="{ on: lightMode }" aria-hidden="true">
+          <span class="enable-knob" />
+        </span>
+      </button>
 
-    <div class="section-title">Units</div>
-    <div class="row">
-      <button type="button" :class="{ accent: buff.settings?.units === 'kg' }" @click="saveUnits('kg')">kg</button>
-      <button type="button" :class="{ accent: buff.settings?.units === 'lb' }" @click="saveUnits('lb')">lb</button>
+      <button
+        type="button"
+        class="theme-card"
+        role="switch"
+        :aria-checked="extendedLibrary"
+        :class="{ on: extendedLibrary }"
+        aria-label="Extended exercise library"
+        @click="toggleExtendedLibrary"
+      >
+        <div class="label">Extended library</div>
+        <span class="enable-toggle" :class="{ on: extendedLibrary }" aria-hidden="true">
+          <span class="enable-knob" />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="theme-card"
+        role="switch"
+        :aria-checked="autoRotate"
+        :class="{ on: autoRotate }"
+        aria-label="Auto-rotate programmes each week"
+        @click="toggleAutoRotate"
+      >
+        <div class="label">Auto-rotate weeks</div>
+        <span class="enable-toggle" :class="{ on: autoRotate }" aria-hidden="true">
+          <span class="enable-knob" />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="theme-card units-card"
+        aria-label="Weight units"
+        @click="toggleUnits"
+      >
+        <div class="label">Weight</div>
+        <span class="theme-card-state units-pair" aria-hidden="true">
+          <span class="units-value" :class="{ inactive: units !== 'kg' }">kg</span>
+          <span class="units-value" :class="{ inactive: units !== 'lb' }">lb</span>
+        </span>
+      </button>
+
+      <div class="theme-card rest-card" role="group" aria-label="Rest timer">
+        <div class="label">Rest timer</div>
+        <div class="rest-display" aria-live="polite">{{ formatRest(restSeconds) }}</div>
+        <div class="rest-options">
+          <button
+            v-for="opt in restOptions"
+            :key="opt"
+            type="button"
+            class="rest-opt"
+            :class="{ active: restSeconds === opt }"
+            :aria-pressed="restSeconds === opt"
+            @click="saveRest(opt)"
+          >
+            {{ opt === 0 ? 'Off' : opt }}
+          </button>
+        </div>
+      </div>
     </div>
-    <p class="muted">Weights are stored in kg; lb is a display preference for later polish.</p>
 
-    <div class="section-title">Extended exercise library</div>
     <button
       type="button"
-      class="theme-card"
-      role="switch"
-      :aria-checked="extendedLibrary"
-      :class="{ on: extendedLibrary }"
-      aria-label="Extended exercise library"
-      @click="toggleExtendedLibrary"
+      class="ghost more-toggle"
+      :aria-expanded="moreOpen"
+      @click="moreOpen = !moreOpen"
     >
-      <div class="label">Extended library</div>
-      <span class="theme-card-state muted">{{ extendedLibrary ? 'On' : 'Off' }}</span>
-      <span class="enable-toggle" :class="{ on: extendedLibrary }" aria-hidden="true">
-        <span class="enable-knob" />
-      </span>
-    </button>
-    <p class="muted">
-      Off by default. When on, EXT exercises become available unless you turned one off individually. Adds variety, not volume.
-    </p>
-    <button type="button" class="ghost" style="width:100%;margin-top:8px" @click="resetAllOverrides">
-      Reset exercise overrides
+      {{ moreOpen ? 'Less settings' : 'More settings' }}
     </button>
 
-    <div class="section-title">Programme rotation</div>
-    <button
-      type="button"
-      class="theme-card"
-      role="switch"
-      :aria-checked="autoRotate"
-      :class="{ on: autoRotate }"
-      aria-label="Auto-rotate programmes each week"
-      @click="toggleAutoRotate"
-    >
-      <div class="label">Auto-rotate weeks</div>
-      <span class="theme-card-state muted">{{ autoRotate ? 'On' : 'Off' }}</span>
-      <span class="enable-toggle" :class="{ on: autoRotate }" aria-hidden="true">
-        <span class="enable-knob" />
-      </span>
-    </button>
-    <p class="muted">
-      When on, each new calendar week advances BASE → RANGE → LOAD → FLOW. Manual selection still works. Weights never auto-increase.
-    </p>
-
-    <div class="section-title">Rest timer default</div>
-    <div class="row">
-      <button type="button" @click="saveRest(0)">Off</button>
-      <button type="button" @click="saveRest(60)">60s</button>
-      <button type="button" @click="saveRest(90)">90s</button>
-      <button type="button" @click="saveRest(120)">120s</button>
-    </div>
-    <p class="muted">Current: {{ buff.settings?.restTimerDefaultSeconds ?? 90 }}s (optional, never mandatory)</p>
-
-    <div class="section-title">Backup / restore</div>
-    <p class="muted">
-      Browser storage can be cleared by the OS or browser. Export regularly.
-      Persistent storage is requested when available but not guaranteed.
-    </p>
-    <div class="stack">
+    <div v-if="moreOpen" class="more-panel stack">
+      <button type="button" class="ghost" @click="resetAllOverrides">
+        Reset exercise overrides
+      </button>
       <button type="button" class="accent" @click="exportData">Export JSON</button>
       <button type="button" @click="fileInput?.click()">Import JSON</button>
       <input ref="fileInput" type="file" accept="application/json,.json" hidden @change="onImportFile">
+      <p v-if="message" class="accent-text">{{ message }}</p>
+      <ul class="refs">
+        <li><a href="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/" target="_blank" rel="noopener">NHS activity guidelines</a></li>
+        <li><a href="https://www.nhs.uk/conditions/back-pain/" target="_blank" rel="noopener">NHS back pain</a></li>
+        <li><a href="https://www.nice.org.uk/guidance/ng59/chapter/recommendations" target="_blank" rel="noopener">NICE NG59</a></li>
+      </ul>
     </div>
-    <p v-if="message" class="accent-text">{{ message }}</p>
-
-    <div class="section-title">References</div>
-    <ul class="refs">
-      <li><a href="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/" target="_blank" rel="noopener">NHS activity guidelines</a></li>
-      <li><a href="https://www.nhs.uk/conditions/back-pain/" target="_blank" rel="noopener">NHS back pain</a></li>
-      <li><a href="https://www.nice.org.uk/guidance/ng59/chapter/recommendations" target="_blank" rel="noopener">NICE NG59</a></li>
-    </ul>
   </div>
 </template>
 
 <style scoped>
+.page-title {
+  margin-bottom: 20px;
+}
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
 .theme-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  width: 50%;
+  width: 100%;
   aspect-ratio: 1;
-  margin-bottom: 4px;
+  margin: 0;
   padding: 14px;
   border: 0;
   border-radius: 16px;
@@ -192,6 +221,9 @@ async function resetAllOverrides() {
   text-align: left;
   min-width: 0;
   min-height: 0;
+}
+.theme-card .enable-toggle {
+  margin-top: auto;
 }
 .theme-card-state {
   margin-top: auto;
@@ -208,7 +240,7 @@ async function resetAllOverrides() {
   transition: background-color 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .enable-toggle.on {
-  background: var(--toggle-on);
+  background: var(--accent);
 }
 .enable-knob {
   position: absolute;
@@ -231,9 +263,80 @@ async function resetAllOverrides() {
     transition: none;
   }
 }
+.units-pair {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.units-value {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 28px;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  text-transform: uppercase;
+}
+.units-value.inactive {
+  opacity: 0.28;
+}
+.rest-card {
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  min-height: 0;
+  gap: 12px;
+}
+.rest-display {
+  margin-top: auto;
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 40px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--rest);
+}
+.rest-options {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+.rest-opt {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.rest-opt.active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-opt {
+    transition: none;
+  }
+}
+.more-toggle {
+  width: 100%;
+  margin-top: 4px;
+}
+.more-panel {
+  margin-top: 10px;
+  gap: 8px;
+}
 .refs {
   padding-left: 18px;
-  margin: 0;
+  margin: 8px 0 0;
 }
 .refs li {
   margin-bottom: 8px;

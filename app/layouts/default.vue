@@ -12,7 +12,7 @@ useHead(() => ({
     'data-theme': theme.value,
   },
   meta: [
-    { name: 'theme-color', content: theme.value === 'light' ? '#f2f3ee' : '#101110' },
+    { name: 'theme-color', content: theme.value === 'light' ? '#ffffff' : '#101110' },
   ],
 }))
 
