@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { toLocalDateKey } from '../../shared/dates'
+import { getDb } from '../../shared/db'
 import type { BackupPayload } from '../../shared/types'
 
 const buff = useBuffStore()
@@ -7,6 +8,60 @@ const message = ref('')
 const moreOpen = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const lightMode = computed(() => buff.settings?.theme === 'light')
+
+const cloudEmail = ref<string | null>(null)
+const cloudStatus = ref<string>('offline')
+const cloudBusy = ref(false)
+
+if (import.meta.client) {
+  const db = getDb()
+  const subUser = db.cloud.currentUser.subscribe((u) => {
+    cloudEmail.value = u.isLoggedIn ? (u.email ?? u.userId ?? 'Signed in') : null
+  })
+  const subSync = db.cloud.syncState.subscribe((s) => {
+    cloudStatus.value = s.phase || s.status || 'offline'
+  })
+  onBeforeUnmount(() => {
+    subUser.unsubscribe()
+    subSync.unsubscribe()
+  })
+}
+
+async function cloudSignIn() {
+  cloudBusy.value = true
+  message.value = ''
+  try {
+    await getDb().cloud.login()
+  } catch (e) {
+    message.value = e instanceof Error ? e.message : 'Sign-in cancelled'
+  } finally {
+    cloudBusy.value = false
+  }
+}
+
+async function cloudSyncNow() {
+  cloudBusy.value = true
+  message.value = ''
+  try {
+    await getDb().cloud.sync()
+    await buff.init()
+    message.value = 'Synced.'
+  } catch (e) {
+    message.value = e instanceof Error ? e.message : 'Sync failed'
+  } finally {
+    cloudBusy.value = false
+  }
+}
+
+async function cloudSignOut() {
+  cloudBusy.value = true
+  try {
+    await getDb().cloud.logout()
+    message.value = 'Signed out.'
+  } finally {
+    cloudBusy.value = false
+  }
+}
 
 async function exportData() {
   const payload = await buff.exportBackup()
@@ -166,6 +221,29 @@ async function resetAllOverrides() {
           </button>
         </div>
       </div>
+
+      <div class="theme-card cloud-card" role="group" aria-label="Cloud sync">
+        <div class="row between">
+          <div class="label">Cloud sync</div>
+          <span class="muted cloud-status">{{ cloudEmail ? cloudStatus : 'Not signed in' }}</span>
+        </div>
+        <div v-if="cloudEmail" class="cloud-email">{{ cloudEmail }}</div>
+        <div class="row cloud-actions">
+          <button
+            v-if="!cloudEmail"
+            type="button"
+            class="accent"
+            :disabled="cloudBusy"
+            @click="cloudSignIn"
+          >
+            Sign in to sync
+          </button>
+          <template v-else>
+            <button type="button" :disabled="cloudBusy" @click="cloudSyncNow">Sync now</button>
+            <button type="button" class="ghost" :disabled="cloudBusy" @click="cloudSignOut">Sign out</button>
+          </template>
+        </div>
+      </div>
     </div>
 
     <button
@@ -215,7 +293,7 @@ async function resetAllOverrides() {
   margin: 0;
   padding: 14px;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--panel);
   color: var(--text);
   text-align: left;
@@ -299,7 +377,7 @@ async function resetAllOverrides() {
   gap: 4px;
   width: 100%;
   padding: 3px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--panel-2);
 }
 .rest-opt {
@@ -308,7 +386,7 @@ async function resetAllOverrides() {
   margin: 0;
   padding: 8px 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: calc(var(--radius) - 4px);
   background: transparent;
   color: var(--muted);
   font-family: var(--font-ui);
@@ -320,6 +398,30 @@ async function resetAllOverrides() {
   background: var(--panel);
   color: var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+:global(html[data-theme='light']) .rest-opt.active {
+  background: var(--bg);
+}
+.cloud-card {
+  grid-column: 1 / -1;
+  min-height: auto;
+  align-items: stretch;
+  gap: 10px;
+}
+.cloud-status {
+  font-size: 11px;
+  text-transform: capitalize;
+}
+.cloud-email {
+  font-size: 13px;
+  color: var(--text);
+  word-break: break-all;
+}
+.cloud-actions {
+  gap: 8px;
+}
+.cloud-actions button {
+  flex: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .rest-opt {

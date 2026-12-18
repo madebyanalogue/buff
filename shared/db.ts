@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import dexieCloud from 'dexie-cloud-addon'
 
 /** Strip Vue proxies / non-cloneables before IndexedDB writes. */
 function plainClone<T>(value: T): T {
@@ -41,7 +42,7 @@ export class BuffDB extends Dexie {
   programmes!: Table<Programme, string>
 
   constructor() {
-    super('buff')
+    super('buff', { addons: [dexieCloud] })
     this.version(1).stores({
       exercises: 'id, slotId, enabled, movement, name',
       guides: 'id, exerciseId',
@@ -59,10 +60,21 @@ export class BuffDB extends Dexie {
 }
 
 let dbInstance: BuffDB | null = null
+let cloudConfigured = false
 
 export function getDb(): BuffDB {
   if (!dbInstance) dbInstance = new BuffDB()
   return dbInstance
+}
+
+export function configureDexieCloud(databaseUrl: string): void {
+  if (cloudConfigured || !databaseUrl) return
+  cloudConfigured = true
+  getDb().cloud.configure({
+    databaseUrl,
+    requireAuth: false,
+    customLoginGui: true,
+  })
 }
 
 export async function ensureSeeded(preset: 'reduced' | 'full' = 'reduced'): Promise<void> {

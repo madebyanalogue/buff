@@ -4,6 +4,7 @@ import { programmeShortLabel, programmeWeeklySets } from '../../shared/programme
 import type { Programme } from '../../shared/types'
 
 const buff = useBuffStore()
+const programmeInk = useProgrammeInk()
 const selectedId = ref<string | null>(null)
 const creating = ref(false)
 
@@ -106,19 +107,19 @@ function backToList() {
           v-for="prog in programmes"
           :key="prog.id"
           type="button"
-          class="panel cat-rail prog-card"
-          :style="{ '--cat': prog.color }"
+          class="panel prog-card"
+          :style="{ '--prog': prog.color, '--prog-ink': programmeInk(prog.color) }"
           @click="openProgramme(prog.id)"
         >
           <div class="row between">
             <div>
-              <div class="label" :style="{ color: prog.color }">
+              <div class="label">
                 {{ programmeShortLabel(prog) }}
                 <span v-if="prog.custom" class="custom-tag">Custom</span>
               </div>
-              <div class="prog-name">{{ prog.name }}</div>
-              <div class="muted prog-focus">{{ prog.focus }}</div>
-              <div class="muted prog-meta">
+              <div class="display prog-name">{{ prog.name }}</div>
+              <div class="prog-focus">{{ prog.focus }}</div>
+              <div class="prog-meta">
                 {{ prog.exerciseIds.length }} exercises · {{ programmeWeeklySets(prog) }} sets/wk
               </div>
             </div>
@@ -210,11 +211,11 @@ function backToList() {
         </button>
       </div>
 
-      <div class="label" :style="{ color: selected.color }">
-        {{ programmeShortLabel(selected) }}
+      <h1 class="page-title detail-title">
+        <span :style="{ color: selected.color }">{{ programmeShortLabel(selected) }}</span>
+        {{ selected.name }}
         <span v-if="selected.custom" class="custom-tag">Custom</span>
-      </div>
-      <h1 class="page-title detail-title">{{ selected.name }}</h1>
+      </h1>
       <p class="focus-line" :style="{ color: selected.color }">{{ selected.focus }}</p>
       <p class="desc">{{ selected.description }}</p>
 
@@ -288,9 +289,21 @@ function backToList() {
 .prog-card {
   text-align: left;
   width: 100%;
+  border: 0;
+  background: var(--prog);
+  color: var(--prog-ink, #ffffff);
+  padding: 22px 22px;
+}
+.prog-card .label,
+.prog-card .custom-tag,
+.prog-focus,
+.prog-meta {
+  color: color-mix(in srgb, var(--prog-ink, #ffffff) 80%, transparent);
 }
 .prog-name {
-  font-size: 16px;
+  font-size: 24px;
+  line-height: 1.1;
+  margin-top: 2px;
 }
 .prog-meta {
   margin-top: 4px;
@@ -305,7 +318,7 @@ function backToList() {
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--prog-ink, #ffffff);
 }
 .custom-tag {
   margin-left: 6px;

@@ -352,7 +352,7 @@ function activityLabel(a: ActivityLog) {
   margin-top: 2px;
 }
 .session-activities {
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--hairline);
   padding: 4px 4px 6px;
   background: color-mix(in srgb, var(--panel-2) 55%, transparent);
 }

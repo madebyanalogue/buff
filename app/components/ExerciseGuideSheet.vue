@@ -318,7 +318,7 @@ async function saveEdit() {
 }
 .ov-block {
   padding: 10px 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--hairline);
 }
 .ov-block:last-child {
   border-bottom: 0;
@@ -372,20 +372,18 @@ async function saveEdit() {
   flex-shrink: 0;
   margin: 0;
   border: 1px solid var(--rule);
+  border-radius: var(--radius);
   background: var(--panel);
 }
 .tabs button {
   min-height: 44px;
   border: 0;
-  border-right: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-.tabs button:last-child {
-  border-right: 0;
 }
 .tabs button.on {
   background: var(--panel-2);

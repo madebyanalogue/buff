@@ -15,13 +15,23 @@ const today = toLocalDateKey()
 const nowMs = ref(Date.now())
 const restLeft = ref(0)
 const restActive = ref(false)
+const clockStyle = ref<'dial' | 'matrix'>('dial')
+const isLight = computed(() => buff.settings?.theme === 'light')
+
+function toggleClockStyle() {
+  clockStyle.value = clockStyle.value === 'dial' ? 'matrix' : 'dial'
+}
 
 let tick: ReturnType<typeof setInterval> | null = null
+let raf = 0
 let restTimer: ReturnType<typeof setInterval> | null = null
 
 const session = computed(() => buff.activeSession)
 const running = computed(() => !!session.value && session.value.status !== 'finished')
 const paused = computed(() => session.value?.status === 'paused')
+const smoothDial = computed(
+  () => isLight.value && clockStyle.value === 'dial' && running.value && !paused.value,
+)
 
 const effectiveNow = computed(() => {
   if (session.value?.status === 'paused' && session.value.pausedAt) {
@@ -30,9 +40,14 @@ const effectiveNow = computed(() => {
   return nowMs.value
 })
 
+const elapsedMs = computed(() => {
+  if (!session.value) return 0
+  return sessionElapsedMs(session.value, effectiveNow.value)
+})
+
 const display = computed(() => {
   if (!session.value) return formatDigitalClock(0)
-  return formatDigitalClock(sessionElapsedMs(session.value, effectiveNow.value))
+  return formatDigitalClock(elapsedMs.value)
 })
 
 const restDisplay = computed(() => formatClockFromSeconds(restLeft.value))
@@ -83,6 +98,10 @@ function clearTick() {
     clearInterval(tick)
     tick = null
   }
+  if (raf) {
+    cancelAnimationFrame(raf)
+    raf = 0
+  }
 }
 
 function stopRest() {
@@ -94,15 +113,26 @@ function stopRest() {
   restActive.value = false
 }
 
-function ensureTick() {
-  if (tick) return
+function rafLoop() {
+  nowMs.value = Date.now()
+  raf = requestAnimationFrame(rafLoop)
+}
+
+function syncTick() {
+  clearTick()
+  if (smoothDial.value) {
+    rafLoop()
+    return
+  }
   tick = setInterval(() => {
     nowMs.value = Date.now()
   }, 250)
 }
 
+watch(smoothDial, () => syncTick(), { immediate: false })
+
 onMounted(() => {
-  ensureTick()
+  syncTick()
 })
 
 onBeforeUnmount(() => {
@@ -171,6 +201,15 @@ function startRest() {
     >
       <div class="row between timer-head">
         <span class="label">{{ headLabel }}</span>
+        <button
+          v-if="isLight"
+          type="button"
+          class="ghost clock-style-toggle"
+          :aria-pressed="clockStyle === 'dial'"
+          @click="toggleClockStyle"
+        >
+          {{ clockStyle === 'dial' ? 'matrix' : 'dial' }}
+        </button>
       </div>
 
       <div class="clock-stage">
@@ -184,7 +223,13 @@ function startRest() {
           />
         </div>
         <div class="clock" aria-live="polite">
-          <DotMatrixClock :value="display" :pitch="5" :radius="1.4" />
+          <DotMatrixClock
+            :value="display"
+            :elapsed-ms="elapsedMs"
+            :pitch="5"
+            :radius="1.4"
+            :style-mode="isLight ? clockStyle : 'matrix'"
+          />
         </div>
       </div>
 
@@ -206,7 +251,7 @@ function startRest() {
           </button>
         </template>
         <template v-else>
-          <button type="button" @click="pause">
+          <button type="button" class="pause" @click="pause">
             Pause
           </button>
           <button type="button" class="ghost log" @click="logSession">
@@ -288,12 +333,25 @@ function startRest() {
 .timer-head {
   margin-bottom: 6px;
 }
+.clock-style-toggle {
+  min-height: auto;
+  min-width: auto;
+  padding: 0;
+  border: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.clock-style-toggle[aria-pressed='true'] {
+  color: var(--text);
+}
 .clock-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 4px 0 6px;
+  padding: 6px 0 10px;
 }
 .horse-slot {
   height: 115px;
@@ -316,14 +374,14 @@ function startRest() {
   color: var(--muted);
 }
 .rest-panel {
-  border-color: color-mix(in srgb, var(--rest) 35%, var(--rule));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--rule));
 }
 .rest-panel.active {
-  border-color: var(--rest);
-  background: color-mix(in srgb, var(--rest) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--rule));
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
 }
 .rest-panel .label {
-  color: var(--rest);
+  color: var(--accent);
 }
 .rest-default {
   font-size: 12px;
@@ -337,14 +395,22 @@ function startRest() {
   width: 100%;
   padding: 4px 0 6px;
 }
+.pause,
 .rest-start {
-  border-color: var(--rest);
+  background: #fff;
+  color: var(--text);
+  border-color: transparent;
+}
+.rest-start {
   color: var(--rest);
-  background: transparent;
   width: 100%;
 }
 .rest-start:disabled {
   opacity: 0.35;
+}
+:global(html[data-theme='dark']) .pause,
+:global(html[data-theme='dark']) .rest-start {
+  background: var(--panel-2);
 }
 .actions {
   gap: 8px;

@@ -93,6 +93,8 @@ function programmeForWeek(weekStart: string) {
   return id ? buff.resolveProgramme(id) : null
 }
 
+const programmeInk = useProgrammeInk()
+
 function titleCase(name: string) {
   if (!name) return name
   return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase()
@@ -204,6 +206,13 @@ function weightLabel(ex: ReturnType<typeof slotExercise>) {
   return `${ex.currentWeightKg} kg`
 }
 
+function exerciseEquipmentLabel(ex: ReturnType<typeof slotExercise>) {
+  if (!ex) return ''
+  const fromGuide = buff.guideMap[ex.guideId]?.equipment?.trim()
+  if (fromGuide && fromGuide !== 'As listed') return fromGuide
+  return ex.equipment
+}
+
 const openGuide = computed(() => {
   if (!guideExercise.value) return { exercise: null, guide: null }
   const exercise = buff.exerciseMap[guideExercise.value] ?? null
@@ -312,7 +321,7 @@ const openGuide = computed(() => {
               @click="assignProgramme(weekStart, prog.id)"
             >
               <span class="programme-chip-dot" aria-hidden="true" />
-              <span class="programme-chip-label">{{ prog.code ? `${prog.code} ${titleCase(prog.name)}` : titleCase(prog.name) }}</span>
+              <span class="programme-chip-label">{{ titleCase(prog.name) }}</span>
             </button>
           </div>
         </div>
@@ -335,10 +344,15 @@ const openGuide = computed(() => {
             <div
               v-for="weekStart in section.weeks"
               :key="weekStart"
-              class="panel month-week"
-              :class="{ current: isThisWeek(weekStart), past: !canAssign(weekStart) }"
+              class="panel month-week year-week"
+              :class="{
+                current: isThisWeek(weekStart),
+                past: !canAssign(weekStart),
+                assigned: !!programmeForWeek(weekStart),
+              }"
               :style="{
-                '--prog': programmeForWeek(weekStart)?.color ?? 'var(--rule)',
+                '--prog': programmeForWeek(weekStart)?.color ?? 'transparent',
+                '--prog-ink': programmeInk(programmeForWeek(weekStart)?.color),
                 '--accent': programmeForWeek(weekStart)?.color ?? 'var(--accent)',
               }"
             >
@@ -366,7 +380,6 @@ const openGuide = computed(() => {
                 <div
                   v-if="programmeForWeek(weekStart)"
                   class="display programme-name"
-                  :style="{ color: programmeForWeek(weekStart)!.color }"
                 >
                   {{ titleCase(programmeForWeek(weekStart)!.name) }}
                 </div>
@@ -387,7 +400,7 @@ const openGuide = computed(() => {
                   @click="assignProgramme(weekStart, prog.id)"
                 >
                   <span class="programme-chip-dot" aria-hidden="true" />
-                  <span class="programme-chip-label">{{ prog.code ? `${prog.code} ${titleCase(prog.name)}` : titleCase(prog.name) }}</span>
+                  <span class="programme-chip-label">{{ titleCase(prog.name) }}</span>
                 </button>
               </div>
             </div>
@@ -397,20 +410,65 @@ const openGuide = computed(() => {
     </template>
 
     <template v-else>
-      <div class="row between">
-        <button type="button" class="ghost" aria-label="Previous week" @click="shiftWeek(-1)">‹</button>
+      <div class="row between week-nav">
+        <button type="button" class="ghost week-nav-btn" aria-label="Previous week" @click="shiftWeek(-1)">
+          <svg class="pixel-chevron" viewBox="0 0 4 7" width="8" height="14" aria-hidden="true" shape-rendering="crispEdges">
+            <rect x="3" y="0" width="1" height="1" />
+            <rect x="2" y="1" width="1" height="1" />
+            <rect x="1" y="2" width="1" height="1" />
+            <rect x="0" y="3" width="1" height="1" />
+            <rect x="1" y="4" width="1" height="1" />
+            <rect x="2" y="5" width="1" height="1" />
+            <rect x="3" y="6" width="1" height="1" />
+          </svg>
+        </button>
         <div style="text-align:center">
           <div class="label">{{ isCurrent ? 'This week' : 'Past week' }}</div>
           <div class="display">{{ buff.weekLabel() }}</div>
         </div>
-        <button type="button" class="ghost" aria-label="Next week" @click="shiftWeek(1)">›</button>
+        <button type="button" class="ghost week-nav-btn" aria-label="Next week" @click="shiftWeek(1)">
+          <svg class="pixel-chevron" viewBox="0 0 4 7" width="8" height="14" aria-hidden="true" shape-rendering="crispEdges">
+            <rect x="0" y="0" width="1" height="1" />
+            <rect x="1" y="1" width="1" height="1" />
+            <rect x="2" y="2" width="1" height="1" />
+            <rect x="3" y="3" width="1" height="1" />
+            <rect x="2" y="4" width="1" height="1" />
+            <rect x="1" y="5" width="1" height="1" />
+            <rect x="0" y="6" width="1" height="1" />
+          </svg>
+        </button>
       </div>
       <button v-if="!isCurrent" type="button" style="width:100%;margin-top:8px" @click="goCurrent">Back to current week</button>
       <p v-if="!isCurrent" class="muted">Previous weeks are read-only.</p>
 
+      <div v-if="canAssign(buff.selectedWeekStart)" class="programme-change">
+        <div
+          class="programme-chips"
+          role="listbox"
+          aria-label="Choose programme"
+        >
+          <button
+            v-for="prog in programmes"
+            :key="prog.id"
+            type="button"
+            class="programme-chip"
+            :class="{ selected: activeProgramme.id === prog.id }"
+            :style="{ '--prog': prog.color }"
+            @click="assignProgramme(buff.selectedWeekStart, prog.id)"
+          >
+            <span class="programme-chip-dot" aria-hidden="true" />
+            <span class="programme-chip-label">{{ titleCase(prog.name) }}</span>
+          </button>
+        </div>
+      </div>
+
       <div
         class="panel programme-disclosure"
-        :style="{ '--prog': activeProgramme.color, '--accent': activeProgramme.color }"
+        :style="{
+          '--prog': activeProgramme.color,
+          '--prog-ink': programmeInk(activeProgramme.color),
+          '--accent': activeProgramme.color,
+        }"
       >
         <button
           type="button"
@@ -437,47 +495,55 @@ const openGuide = computed(() => {
       </div>
 
       <div class="section-title">Coverage</div>
-      <div class="panel stack">
-        <div class="row between">
-          <span class="label">Strength</span>
-          <span class="display accent-text">{{ Math.round(progress?.strengthCoverage ?? 0) }}%</span>
+      <div class="panel stack coverage-panel">
+        <div class="coverage-group">
+          <div class="row between">
+            <span class="label">Strength</span>
+            <span class="display accent-text">{{ Math.round(progress?.strengthCoverage ?? 0) }}%</span>
+          </div>
+          <DotLights
+            variant="bar"
+            :completed="Math.round((progress?.strengthCoverage ?? 0) / 10)"
+            :target="10"
+            label="Strength coverage"
+          />
         </div>
-        <DotLights
-          variant="bar"
-          :completed="Math.round((progress?.strengthCoverage ?? 0) / 10)"
-          :target="10"
-          label="Strength coverage"
-        />
-        <div class="row between">
-          <span class="label">Cardio</span>
-          <span class="display accent-text">{{ progress?.cardioMinutes ?? 0 }}/{{ progress?.cardioTarget ?? 60 }}</span>
+        <div class="coverage-group">
+          <div class="row between">
+            <span class="label">Cardio</span>
+            <span class="display accent-text">{{ progress?.cardioMinutes ?? 0 }}/{{ progress?.cardioTarget ?? 60 }}</span>
+          </div>
+          <DotLights
+            variant="bar"
+            :completed="Math.min(10, Math.round(((progress?.cardioMinutes ?? 0) / (progress?.cardioTarget || 1)) * 10))"
+            :target="10"
+            label="Cardio minutes"
+          />
         </div>
-        <DotLights
-          variant="bar"
-          :completed="Math.min(10, Math.round(((progress?.cardioMinutes ?? 0) / (progress?.cardioTarget || 1)) * 10))"
-          :target="10"
-          label="Cardio minutes"
-        />
-        <div class="row between">
-          <span class="label">Mobility</span>
-          <span class="display accent-text">{{ progress?.mobilityDays ?? 0 }}/{{ progress?.mobilityTarget ?? 5 }}</span>
+        <div class="coverage-group">
+          <div class="row between">
+            <span class="label">Mobility</span>
+            <span class="display accent-text">{{ progress?.mobilityDays ?? 0 }}/{{ progress?.mobilityTarget ?? 5 }}</span>
+          </div>
+          <DotLights
+            variant="bar"
+            :completed="progress?.mobilityDays ?? 0"
+            :target="progress?.mobilityTarget ?? 5"
+            label="Mobility days"
+          />
         </div>
-        <DotLights
-          variant="bar"
-          :completed="progress?.mobilityDays ?? 0"
-          :target="progress?.mobilityTarget ?? 5"
-          label="Mobility days"
-        />
-        <div class="row between">
-          <span class="label">Strength days</span>
-          <span class="display accent-text">{{ progress?.strengthDays ?? 0 }}/{{ progress?.strengthDaysTarget ?? 2 }}</span>
+        <div class="coverage-group">
+          <div class="row between">
+            <span class="label">Strength days</span>
+            <span class="display accent-text">{{ progress?.strengthDays ?? 0 }}/{{ progress?.strengthDaysTarget ?? 2 }}</span>
+          </div>
+          <DotLights
+            variant="bar"
+            :completed="progress?.strengthDays ?? 0"
+            :target="progress?.strengthDaysTarget ?? 2"
+            label="Strength days"
+          />
         </div>
-        <DotLights
-          variant="bar"
-          :completed="progress?.strengthDays ?? 0"
-          :target="progress?.strengthDaysTarget ?? 2"
-          label="Strength days"
-        />
       </div>
 
       <div class="section-title">Calendar</div>
@@ -539,6 +605,12 @@ const openGuide = computed(() => {
                 {{ repLabel(slotExercise(item.slot.id)) }}
                 · <span class="weight-readout">{{ weightLabel(slotExercise(item.slot.id)) }}</span>
               </div>
+              <div
+                v-if="exerciseEquipmentLabel(slotExercise(item.slot.id))"
+                class="slot-equipment"
+              >
+                {{ exerciseEquipmentLabel(slotExercise(item.slot.id)) }}
+              </div>
               <div v-if="item.progress.excess" class="muted">Excess +{{ item.progress.excess }}</div>
             </template>
           </div>
@@ -558,10 +630,60 @@ const openGuide = computed(() => {
 .week-page {
   padding-bottom: 100px;
 }
+.week-nav {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(255, 255, 255, 0.07) 0%, transparent 55%),
+    linear-gradient(180deg, #161816 0%, #101210 100%);
+  border: 2px solid #2c2f2c;
+  border-radius: 10px;
+  padding: 15px;
+  color: #f0f3ec;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.75),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.week-nav::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+.week-nav .display {
+  text-shadow: 0 0 10px rgba(240, 243, 236, 0.25);
+}
+.week-nav button {
+  color: #f0f3ec;
+}
+.week-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+}
+.pixel-chevron {
+  display: block;
+  fill: currentColor;
+  filter: drop-shadow(0 0 6px rgba(240, 243, 236, 0.25));
+}
+.week-nav .label {
+  color: rgba(240, 243, 236, 0.6);
+}
 .programme-disclosure {
-  margin: 12px 0 8px;
-  border-left: 2px solid var(--prog, var(--accent));
-  padding-left: 14px;
+  margin: 7px 0 8px;
+  border: 0;
+  background: var(--prog, var(--accent));
+  color: var(--prog-ink, #ffffff);
+  padding: 17px 22px;
 }
 .programme-toggle {
   display: flex;
@@ -574,41 +696,79 @@ const openGuide = computed(() => {
   padding: 0;
   min-height: auto;
   text-align: left;
+  color: inherit;
 }
 .programme-toggle-title {
   font-size: 26px;
   letter-spacing: 0;
   line-height: 1;
-  color: var(--prog, var(--accent));
+  color: var(--prog-ink, #ffffff);
 }
 .programme-chevron {
   display: inline-flex;
   flex-shrink: 0;
-  color: var(--prog, var(--accent));
+  color: var(--prog-ink, #ffffff);
+}
+.programme-chevron :deep(.dot-matrix),
+.programme-chevron :deep(.dot-matrix.active) {
+  color: currentColor;
 }
 .programme-body {
   margin-top: 10px;
 }
+.programme-change {
+  margin: 12px 0 6px;
+}
+.programme-change .programme-chips {
+  margin-top: 0;
+}
 .programme-focus {
   margin: 0 0 6px;
   font-size: 12px;
-  color: var(--text);
+  color: var(--prog-ink, #ffffff);
 }
 .programme-desc {
   margin: 0;
   font-size: 12px;
+  color: color-mix(in srgb, var(--prog-ink, #ffffff) 80%, transparent);
+}
+.programme-disclosure .programme-chip {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--prog-ink, #ffffff) 14%, transparent);
+  color: var(--prog-ink, #ffffff);
+}
+.programme-disclosure .programme-chip .programme-chip-dot {
+  background: var(--prog-ink, #ffffff);
+  opacity: 0.6;
+}
+.programme-disclosure .programme-chip.selected {
+  background: var(--prog-ink, #ffffff);
+  color: var(--prog, var(--accent));
+}
+.programme-disclosure .programme-chip.selected .programme-chip-dot {
+  background: var(--prog, var(--accent));
+  opacity: 1;
+}
+.programme-disclosure .programme-chip.selected .programme-chip-label {
+  color: var(--prog, var(--accent));
+}
+.programme-disclosure .programme-chip.selected::after {
+  display: none;
 }
 .view-modes {
   display: flex;
-  gap: 0;
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel);
   border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
   margin-bottom: 12px;
 }
 .mode-btn {
   flex: 1;
   min-width: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: 11px;
@@ -616,7 +776,7 @@ const openGuide = computed(() => {
   text-transform: uppercase;
 }
 .mode-btn.selected {
-  background: var(--panel);
+  background: var(--bg);
   color: var(--text);
   font-weight: 600;
 }
@@ -638,8 +798,75 @@ const openGuide = computed(() => {
   margin-top: 12px;
 }
 .month-week {
-  border-left: 2px solid var(--prog, var(--rule));
+  border-left: 2px solid var(--prog, var(--accent));
   padding-left: 14px;
+}
+.year-list .year-week {
+  border: 1px solid var(--hairline);
+  border-left: 1px solid var(--hairline);
+  padding-left: 12px;
+  background: var(--panel);
+  color: var(--muted);
+}
+.year-list .year-week.assigned {
+  border-color: var(--prog);
+  background: var(--prog);
+  color: var(--prog-ink, #ffffff);
+}
+.year-list .year-week.assigned .week-range,
+.year-list .year-week.assigned .programme-name,
+.year-list .year-week.assigned .assign-toggle {
+  color: var(--prog-ink, #ffffff);
+}
+.year-list .year-week.assigned .label,
+.year-list .year-week.assigned .focus {
+  color: color-mix(in srgb, var(--prog-ink, #ffffff) 80%, transparent);
+}
+.year-list .year-week.assigned .assign-toggle {
+  border-color: color-mix(in srgb, var(--prog-ink, #ffffff) 35%, transparent);
+}
+.year-list .year-week:not(.assigned) .programme-name {
+  color: var(--muted);
+}
+.year-list .programme-chip {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--muted);
+}
+.year-list .programme-chip .programme-chip-dot {
+  background: var(--muted);
+}
+.year-list .programme-chip.selected {
+  border-color: var(--prog);
+  background: color-mix(in srgb, var(--prog) 18%, var(--panel));
+  color: var(--prog);
+}
+.year-list .programme-chip.selected .programme-chip-dot {
+  background: var(--prog);
+}
+.year-list .programme-chip.selected::after {
+  display: none;
+}
+.year-list .year-week.assigned .programme-chip {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--prog-ink, #ffffff) 16%, transparent);
+  color: var(--prog-ink, #ffffff);
+}
+.year-list .year-week.assigned .programme-chip .programme-chip-dot {
+  background: var(--prog-ink, #ffffff);
+  opacity: 0.65;
+}
+.year-list .year-week.assigned .programme-chip.selected {
+  background: var(--prog-ink, #ffffff);
+  color: var(--prog);
+}
+.year-list .year-week.assigned .programme-chip.selected .programme-chip-dot {
+  background: var(--prog);
+  opacity: 1;
+}
+.year-list .year-week.assigned .programme-chip.selected .programme-chip-label {
+  color: var(--prog);
 }
 .month-week.past {
   opacity: 0.72;
@@ -687,15 +914,9 @@ const openGuide = computed(() => {
 }
 .programme-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
   margin-top: 10px;
-  -webkit-overflow-scrolling: touch;
-}
-.programme-chips::-webkit-scrollbar {
-  display: none;
 }
 .programme-chip {
   position: relative;
@@ -735,6 +956,15 @@ const openGuide = computed(() => {
 .programme-chip.selected .programme-chip-label {
   font-weight: 600;
   color: var(--prog, var(--accent));
+}
+.coverage-panel {
+  padding: 22px 22px 22px 24px;
+  gap: 16px;
+}
+.coverage-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .cal {
   display: grid;
@@ -777,8 +1007,18 @@ const openGuide = computed(() => {
   gap: 16px;
 }
 .meta {
-  margin-top: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dotted color-mix(in srgb, var(--text) 20%, transparent);
   font-size: 12px;
+}
+.slot-equipment {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dotted color-mix(in srgb, var(--text) 20%, transparent);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--text);
 }
 .weight-readout {
   color: var(--text);

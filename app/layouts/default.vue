@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { applyTheme } from '../../shared/types'
+import { configureDexieCloud } from '../../shared/db'
+import { inkForColor } from '../composables/useProgrammeInk'
 
 const buff = useBuffStore()
 const route = useRoute()
+const runtimeConfig = useRuntimeConfig()
+if (import.meta.client && runtimeConfig.public.dexieCloudUrl) {
+  configureDexieCloud(String(runtimeConfig.public.dexieCloudUrl))
+}
 const theme = computed(() => buff.settings?.theme ?? 'dark')
 const showDetails = computed(() => !!buff.settings?.showDetails)
 const isSettings = computed(() => route.path.startsWith('/settings'))
+const accentColor = computed(() => buff.activeProgramme?.color ?? '#2b6cff')
+const accentInk = computed(() => inkForColor(accentColor.value))
 
 useHead(() => ({
   htmlAttrs: {
@@ -18,6 +26,12 @@ useHead(() => ({
 
 watch(theme, (next) => {
   applyTheme(next)
+}, { immediate: true })
+
+watch([accentColor, accentInk], ([color, ink]) => {
+  if (!import.meta.client) return
+  document.documentElement.style.setProperty('--accent', color)
+  document.documentElement.style.setProperty('--accent-ink', ink)
 }, { immediate: true })
 
 // Call on setup (SPA) and again after HMR if ready was reset.
@@ -40,7 +54,7 @@ async function toggleDetails() {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :style="{ '--accent': accentColor, '--accent-ink': accentInk }">
     <header class="top">
       <div class="brand">Buff</div>
       <div class="top-actions">
@@ -76,6 +90,7 @@ async function toggleDetails() {
     </main>
     <main v-else class="main muted">Loading…</main>
     <BottomNav />
+    <CloudLoginDialog />
   </div>
 </template>
 

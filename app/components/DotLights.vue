@@ -209,7 +209,7 @@ function onLightClick(index: number) {
 }
 .matrix-tile circle {
   fill: var(--muted);
-  opacity: 0.45;
+  opacity: 0.3;
 }
 .matrix-tile circle.on {
   fill: var(--accent);
@@ -219,7 +219,7 @@ function onLightClick(index: number) {
   border-radius: 50%;
   background: transparent;
   border: 1.5px solid var(--muted);
-  opacity: 0.45;
+  opacity: 0.3;
   box-sizing: content-box;
 }
 .light.on {

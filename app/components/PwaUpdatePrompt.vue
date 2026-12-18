@@ -62,6 +62,7 @@ function dismissInstall() {
   gap: 8px;
   background: var(--panel-2);
   border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
   padding: 8px 10px;
   margin-bottom: 8px;
 }

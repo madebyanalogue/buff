@@ -90,7 +90,8 @@ export const PROGRAMMES: Programme[] = [
     focus: 'Unilateral strength, mobility & balance',
     description:
       'Unilateral strength, mobility and balance. Split squats, step-ups and single-arm rows with anti-rotation core and reach work.',
-    color: CATEGORY_COLOR.mobility,
+    /** Vivid green — saturated but dark enough for white text (≈3.2:1) */
+    color: '#00A651',
     order: 1,
     exerciseIds: [
       'ex-split-squat',
@@ -155,7 +156,8 @@ export const PROGRAMMES: Programme[] = [
     focus: 'Controlled resistance',
     description:
       'Controlled resistance — denser machine and free-weight patterns without chasing maximal loads. Romanian deadlifts stay optional.',
-    color: CATEGORY_COLOR.core,
+    /** Bold orange — distinct from BASE red and FLOW blue, high contrast with white text */
+    color: '#EA580C',
     order: 2,
     exerciseIds: [
       'ex-leg-press',
@@ -221,7 +223,8 @@ export const PROGRAMMES: Programme[] = [
     focus: 'Functional movement & coordination',
     description:
       'Functional movement, endurance and coordination. Box squat, lunges, incline push-ups and carries — controlled, not rushed.',
-    color: CATEGORY_COLOR.cardio,
+    /** Darker vibrant blue so white card text reads (≈5.8:1). */
+    color: '#1F5BE0',
     order: 3,
     exerciseIds: [
       'ex-box-squat',

@@ -103,7 +103,7 @@ const cells = computed(() => {
 }
 circle {
   fill: var(--muted);
-  opacity: 0.45;
+  opacity: 0.3;
 }
 circle.on {
   fill: var(--accent);

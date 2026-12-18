@@ -318,12 +318,13 @@ function onSearchKeydown(event: KeyboardEvent) {
   display: flex;
   gap: 0;
   border: 1px solid var(--rule);
+  border-radius: var(--radius);
 }
 .mode-btn {
   flex: 1;
   min-width: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   font-size: 11px;
@@ -403,8 +404,8 @@ function onSearchKeydown(event: KeyboardEvent) {
 .programme-banner {
   margin: 12px 0 4px;
   padding: 10px 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
 }
 .stack-flush {
   margin-top: 10px;
@@ -420,6 +421,8 @@ function onSearchKeydown(event: KeyboardEvent) {
   text-transform: uppercase;
   color: var(--muted);
   border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
   padding: 1px 5px;
   line-height: 1.4;
   flex-shrink: 0;

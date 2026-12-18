@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CATEGORY_COLOR, CATEGORY_LABEL, CATEGORY_ORDER } from '../../shared/categories'
-import { filterSlotsForProgramme, programmeExerciseForSlot, programmeShortLabel } from '../../shared/programmes'
+import { filterSlotsForProgramme, programmeExerciseForSlot } from '../../shared/programmes'
 import type { ProgressTrack, Slot } from '../../shared/types'
 
 const buff = useBuffStore()
@@ -44,6 +44,12 @@ function groupSlotsForTrack(track: ProgressTrack) {
 const standardSlotsGrouped = computed(() => groupSlotsForTrack('standard'))
 const boostedSlotsGrouped = computed(() => groupSlotsForTrack('boosted'))
 
+const allStandardCompleted = computed(() => {
+  const items = standardSlotsGrouped.value.flatMap((g) => g.items)
+  return items.length > 0 && items.every((item) => item.progress.completed >= item.progress.target)
+})
+const showBoosted = computed(() => boosted.value || allStandardCompleted.value)
+
 async function toggleBoosted() {
   await buff.updateSettings({ boostedEnabled: !boosted.value })
 }
@@ -82,8 +88,8 @@ function exerciseEquipmentLabel(ex: { equipment: string; guideId: string } | nul
   return ex.equipment
 }
 
-function programmeLetter() {
-  return programmeShortLabel(activeProgramme.value)
+function titleCase(s: string) {
+  return s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
 }
 </script>
 
@@ -95,7 +101,7 @@ function programmeLetter() {
         class="page-title programme-letter"
         :style="{ color: activeProgramme.color }"
         :aria-label="activeProgramme.name"
-      >{{ programmeLetter() }}</span>
+      >{{ titleCase(activeProgramme.name) }}</span>
     </div>
 
     <SessionTimer />
@@ -175,6 +181,7 @@ function programmeLetter() {
     </p>
 
     <button
+      v-if="!allStandardCompleted"
       type="button"
       class="boost-btn"
       :class="{ on: boosted }"
@@ -186,7 +193,7 @@ function programmeLetter() {
       Boost
     </button>
 
-    <template v-if="boosted">
+    <template v-if="showBoosted">
       <div class="section-title">Boost</div>
       <p class="muted boost-copy">
         Extended picks for {{ activeProgramme.name }} — extras and repeats that sit outside the core week.
@@ -316,14 +323,14 @@ function programmeLetter() {
   gap: 12px;
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--rule);
+  border-top: 1px dotted color-mix(in srgb, var(--text) 20%, transparent);
   font-size: 12px;
   color: var(--muted);
 }
 .today-card-equipment {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--rule);
+  border-top: 1px dotted color-mix(in srgb, var(--text) 20%, transparent);
   font-size: 11px;
   letter-spacing: 0.04em;
   color: var(--text);

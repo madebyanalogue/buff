@@ -3,6 +3,11 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   ssr: false,
+  runtimeConfig: {
+    public: {
+      dexieCloudUrl: process.env.NUXT_PUBLIC_DEXIE_CLOUD_URL || 'https://zco09ybfd.dexie.cloud',
+    },
+  },
   css: ['~/assets/css/main.css'],
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
   /**

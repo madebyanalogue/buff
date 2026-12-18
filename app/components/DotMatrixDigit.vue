@@ -185,13 +185,13 @@ const isColon = computed(() => glyph.value === ':')
 .matrix-digit {
   display: block;
   flex-shrink: 0;
+  color: inherit;
 }
 .matrix-digit circle {
-  fill: white;
+  fill: currentColor;
   opacity: 0;
 }
 .matrix-digit circle.on {
-  fill: white;
   opacity: 1;
 }
 </style>
