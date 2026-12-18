@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { applyTheme } from '../../shared/types'
-import { configureDexieCloud } from '../../shared/db'
+import { configureDexieCloud, getDb } from '../../shared/db'
 import { inkForColor } from '../composables/useProgrammeInk'
 
 const buff = useBuffStore()
@@ -8,6 +8,29 @@ const route = useRoute()
 const runtimeConfig = useRuntimeConfig()
 if (import.meta.client && runtimeConfig.public.dexieCloudUrl) {
   configureDexieCloud(String(runtimeConfig.public.dexieCloudUrl))
+}
+
+const WELCOME_KEY = 'buff:welcomeDismissed'
+const cloudSignedIn = ref(false)
+const welcomeDismissed = ref(
+  import.meta.client ? localStorage.getItem(WELCOME_KEY) === '1' : true,
+)
+const showWelcome = computed(() => !cloudSignedIn.value && !welcomeDismissed.value)
+
+if (import.meta.client) {
+  const sub = getDb().cloud.currentUser.subscribe((u) => {
+    cloudSignedIn.value = !!u.isLoggedIn
+    if (u.isLoggedIn) {
+      welcomeDismissed.value = true
+      localStorage.setItem(WELCOME_KEY, '1')
+    }
+  })
+  onBeforeUnmount(() => sub.unsubscribe())
+}
+
+function dismissWelcome() {
+  welcomeDismissed.value = true
+  if (import.meta.client) localStorage.setItem(WELCOME_KEY, '1')
 }
 const theme = computed(() => buff.settings?.theme ?? 'dark')
 const showDetails = computed(() => !!buff.settings?.showDetails)
@@ -55,7 +78,9 @@ async function toggleDetails() {
 
 <template>
   <div class="app-shell" :style="{ '--accent': accentColor, '--accent-ink': accentInk }">
-    <header class="top">
+    <WelcomeScreen v-if="showWelcome" @continue-offline="dismissWelcome" />
+    <template v-else>
+      <header class="top">
       <div class="brand">Buff</div>
       <div class="top-actions">
         <button
@@ -89,7 +114,8 @@ async function toggleDetails() {
       <slot />
     </main>
     <main v-else class="main muted">Loading…</main>
-    <BottomNav />
+      <BottomNav />
+    </template>
     <CloudLoginDialog />
   </div>
 </template>
