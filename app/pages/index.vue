@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CATEGORY_COLOR, CATEGORY_LABEL, CATEGORY_ORDER } from '../../shared/categories'
 import { filterSlotsForProgramme, programmeExerciseForSlot } from '../../shared/programmes'
+import { inkForColor } from '../composables/useProgrammeInk'
 import type { ProgressTrack, Slot } from '../../shared/types'
 
 const buff = useBuffStore()
@@ -94,7 +95,10 @@ function titleCase(s: string) {
 </script>
 
 <template>
-  <div class="today-page">
+  <div
+    class="today-page"
+    :style="{ '--accent': activeProgramme.color, '--accent-ink': inkForColor(activeProgramme.color) }"
+  >
     <div class="row between title-row">
       <h1 class="page-title">Today</h1>
       <span

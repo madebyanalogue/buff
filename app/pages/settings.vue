@@ -299,6 +299,11 @@ async function resetAllOverrides() {
   text-align: left;
   min-width: 0;
   min-height: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.theme-card:active {
+  background: var(--panel);
 }
 .theme-card .enable-toggle {
   margin-top: auto;
@@ -318,7 +323,7 @@ async function resetAllOverrides() {
   transition: background-color 280ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .enable-toggle.on {
-  background: var(--accent);
+  background: var(--toggle-on);
 }
 .enable-knob {
   position: absolute;

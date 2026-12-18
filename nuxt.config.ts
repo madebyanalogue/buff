@@ -24,7 +24,7 @@ export default defineNuxtConfig({
     head: {
       title: 'Buff',
       meta: [
-        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover' },
         { name: 'theme-color', content: '#101110' },
         { name: 'description', content: 'Offline-first personal gym instrument' },
         { name: 'mobile-web-app-capable', content: 'yes' },

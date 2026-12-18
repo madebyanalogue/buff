@@ -74,7 +74,7 @@ async function signIn() {
   font-family: var(--font-brand);
   font-size: 52px;
   line-height: 1;
-  color: var(--accent);
+  color: var(--brand-accent, var(--accent));
 }
 .welcome-title {
   margin: 0;

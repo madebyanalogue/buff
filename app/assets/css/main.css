@@ -115,12 +115,13 @@ html[data-theme='light'],
   --muted: #6b6b6b;
   --accent: #2b6cff;
   --accent-ink: #ffffff;
+  --brand-accent: #2b6cff;
   --rest: #2b6cff;
   --danger: #e11d48;
   --rule: transparent;
   --hairline: #e8e8e8;
   --backdrop: rgba(18, 18, 18, 0.36);
-  --toggle-on: #d4d4d4;
+  --toggle-on: #2b6cff;
   --toggle-knob: #ffffff;
   --radius-sm: 10px;
   --radius: 7px;
@@ -138,6 +139,7 @@ html[data-theme='light'],
 *::before,
 *::after {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -152,6 +154,7 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
 }
 
 body {
@@ -284,7 +287,7 @@ a {
 }
 
 .accent-text {
-  color: var(--accent);
+  color: var(--brand-accent, var(--accent));
 }
 
 .app-shell {

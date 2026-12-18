@@ -158,7 +158,7 @@ function cancel() {
   border-radius: var(--radius);
   padding: 11px 12px;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 16px;
 }
 .cloud-field input:focus {
   outline: 2px solid var(--accent);

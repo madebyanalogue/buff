@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { applyTheme } from '../../shared/types'
 import { configureDexieCloud, getDb } from '../../shared/db'
-import { inkForColor } from '../composables/useProgrammeInk'
 
 const buff = useBuffStore()
 const route = useRoute()
@@ -35,8 +34,6 @@ function dismissWelcome() {
 const theme = computed(() => buff.settings?.theme ?? 'dark')
 const showDetails = computed(() => !!buff.settings?.showDetails)
 const isSettings = computed(() => route.path.startsWith('/settings'))
-const accentColor = computed(() => buff.activeProgramme?.color ?? '#2b6cff')
-const accentInk = computed(() => inkForColor(accentColor.value))
 
 useHead(() => ({
   htmlAttrs: {
@@ -49,12 +46,6 @@ useHead(() => ({
 
 watch(theme, (next) => {
   applyTheme(next)
-}, { immediate: true })
-
-watch([accentColor, accentInk], ([color, ink]) => {
-  if (!import.meta.client) return
-  document.documentElement.style.setProperty('--accent', color)
-  document.documentElement.style.setProperty('--accent-ink', ink)
 }, { immediate: true })
 
 // Call on setup (SPA) and again after HMR if ready was reset.
@@ -77,7 +68,7 @@ async function toggleDetails() {
 </script>
 
 <template>
-  <div class="app-shell" :style="{ '--accent': accentColor, '--accent-ink': accentInk }">
+  <div class="app-shell">
     <WelcomeScreen v-if="showWelcome" @continue-offline="dismissWelcome" />
     <template v-else>
       <header class="top">
@@ -146,7 +137,7 @@ async function toggleDetails() {
   font-size: 36px;
   line-height: 1;
   letter-spacing: 0.02em;
-  color: var(--accent);
+  color: var(--brand-accent, var(--accent));
 }
 .top-actions {
   display: flex;
